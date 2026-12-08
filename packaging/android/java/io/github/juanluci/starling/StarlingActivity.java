@@ -160,17 +160,17 @@ public class StarlingActivity extends NativeActivity {
     /** The game has drawn: the window may show (firstFrame). */
     private volatile boolean drawn;
 
-    /** Shared storage's Starling folder when the player allowed the app to use it, else null:
-     *  StarlingDev for Starling Dev (build_apk.py --dev) and StarlingPreview for Starling Preview
-     *  (--preview), which keep out of the release's. */
+    /** Shared storage's ZenLauncher folder when the player allowed the app to use it, else null:
+     *  ZenLauncherDev for the dev build and ZenLauncherPreview for the preview build, which keep
+     *  out of the release's data. */
     static String sharedFolder(Context context) {
         boolean allowed = Build.VERSION.SDK_INT >= 30
                 ? Environment.isExternalStorageManager()
                 : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         == PackageManager.PERMISSION_GRANTED;
         String id = context.getPackageName();
-        String name = id.endsWith(".dev") ? "StarlingDev"
-                : id.endsWith(".preview") ? "StarlingPreview" : "Starling";
+        String name = id.endsWith(".dev") ? "ZenLauncherDev"
+                : id.endsWith(".preview") ? "ZenLauncherPreview" : "ZenLauncher";
         return allowed
                 ? new File(Environment.getExternalStorageDirectory(), name).getPath()
                 : null;
@@ -680,7 +680,7 @@ public class StarlingActivity extends NativeActivity {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         message.setSpan(new StyleSpan(Typeface.BOLD), 0, warning.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        message.append("\n\nThe game another server sends back runs inside Starling with full "
+        message.append("\n\nThe game another server sends back runs inside ZenLauncher with full "
                 + "access, including your worlds and your signed-in account. Only use a server you "
                 + "run yourself or fully trust. Your native mods are the only files sent to it.");
 
@@ -971,7 +971,7 @@ public class StarlingActivity extends NativeActivity {
         if (clipboard == null) {
             return false;
         }
-        clipboard.setPrimaryClip(ClipData.newPlainText("Starling", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("ZenLauncher", text));
         return true;
     }
 

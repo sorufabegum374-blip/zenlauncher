@@ -446,20 +446,24 @@ pub(super) fn button_rounded(
     radius: f32,
 ) {
     let [x, y, w, h] = rect;
-    ui.rounded(
-        x,
-        y,
-        w,
-        h,
-        radius,
-        if accent {
-            my3_accent()
-        } else {
-            my3_surface_high()
-        },
-    );
-    if !accent {
-        ui.border(x, y, w, h, radius, my3_border());
+    ui.glass_panel(x, y, w, h, radius, accent);
+    if accent {
+        ui.rounded(
+            x + 1.0,
+            y + 1.0,
+            w - 2.0,
+            h - 2.0,
+            (radius - 1.0).max(0.0),
+            color::with_alpha(my3_accent(), 0.94),
+        );
+        ui.rounded(
+            x + radius,
+            y + 2.0,
+            (w - radius * 2.0).max(1.0),
+            0.8,
+            0.4,
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.28),
+        );
     }
     let padding = (w * 0.10).clamp(8.0, 14.0);
     let font = if w < 90.0 {
@@ -1145,10 +1149,10 @@ impl Launcher {
         };
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
-        ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
+        ui.draw_zen_background(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        ui.horizon_logo(18.0, 12.0, 28.0);
+        ui.zen_logo(18.0, 12.0, 28.0);
         let account_name = self
             .login
             .profile
@@ -1161,21 +1165,13 @@ impl Launcher {
         let pill_h = 36.0;
 
         let eq_btn_rect = [pill_x - 44.0, pill_y, 36.0, pill_h];
-        ui.rounded(
+        ui.glass_panel(
             eq_btn_rect[0],
             eq_btn_rect[1],
             eq_btn_rect[2],
             eq_btn_rect[3],
             pill_h * 0.5,
-            my3_surface(),
-        );
-        ui.border(
-            eq_btn_rect[0],
-            eq_btn_rect[1],
-            eq_btn_rect[2],
-            eq_btn_rect[3],
-            pill_h * 0.5,
-            my3_border(),
+            false,
         );
         ui.icon(
             Icon::MenuEquals,
@@ -1187,7 +1183,7 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Starling");
+        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "ZenLauncher");
         let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
         ui.text(
             Face::Regular,
@@ -1199,8 +1195,7 @@ impl Launcher {
         );
 
         // Top-right Account Selector Pill with circular avatar head, username, and chevron.
-        ui.rounded(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, my3_surface());
-        ui.border(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, my3_border());
+        ui.glass_panel(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, false);
         ui.avatar_head_2d(pill_x + 6.0, pill_y + 4.0, 28.0, &account_name);
         if self.login.signed_in {
             ui.rounded(pill_x + 26.0, pill_y + 24.0, 9.0, 9.0, 4.5, my3_bg());
@@ -1264,14 +1259,14 @@ impl Launcher {
             self.catalog.sections,
         );
 
-        // Draw gliding MY3 active indicator pill
-        ui.rounded(
+        // Draw the gliding Liquid Glass active indicator pill.
+        ui.glass_panel(
             10.0,
             self.anim.nav_pill_y,
             sidebar_w - 20.0,
             nav_h,
             nav_h * 0.5,
-            my3_nav_active(),
+            true,
         );
 
         for (i, page) in Page::ALL.iter().enumerate() {
@@ -1435,8 +1430,7 @@ impl Launcher {
             } else {
                 let card_y = 66.0 + slide_y;
                 let card_h = (h - 178.0).clamp(220.0, 280.0);
-                ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
-                ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
+                ui.glass_panel(content_x, card_y, content_w, card_h, 24.0, false);
 
                 ui.text(
                     Face::SemiBold,
@@ -1464,6 +1458,38 @@ impl Launcher {
                         self.catalog.config.renderer.label()
                     ),
                 );
+                let badge_w = 108.0;
+                ui.rounded(
+                    content_x + 22.0,
+                    card_y + 88.0,
+                    badge_w,
+                    24.0,
+                    12.0,
+                    my3_accent_soft(),
+                );
+                ui.border(
+                    content_x + 22.0,
+                    card_y + 88.0,
+                    badge_w,
+                    24.0,
+                    12.0,
+                    my3_accent(),
+                );
+                ui.centered_fit(
+                    Face::SemiBold,
+                    10.5,
+                    [content_x + 22.0, card_y + 88.0, badge_w, 24.0],
+                    my3_text(),
+                    "RUST EDITION",
+                );
+                ui.text(
+                    Face::Regular,
+                    12.5,
+                    content_x + 22.0,
+                    card_y + 124.0,
+                    my3_muted(),
+                    "Native engine  •  No JVM  •  Vulkan / GLES",
+                );
 
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
                 let play_w = content_w.min(256.0);
@@ -1485,7 +1511,7 @@ impl Launcher {
                         [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
-                            "Starting Starling…"
+                            "Starting ZenLauncher…"
                         } else {
                             "Opening setup…"
                         },
@@ -1500,7 +1526,7 @@ impl Launcher {
                         } else if installed {
                             "Play Minecraft 26.3"
                         } else {
-                            "Set up Starling"
+                            "Set up ZenLauncher"
                         },
                         Action::Play,
                         true,
@@ -2039,7 +2065,7 @@ impl Launcher {
                 x + 22.0,
                 y + 21.0,
                 my3_text(),
-                "Set up Starling",
+                "Set up ZenLauncher",
             );
             ui.text(
                 Face::Regular,
@@ -2109,7 +2135,7 @@ impl Launcher {
                 x + 22.0,
                 y + 24.0,
                 my3_text(),
-                "Exit Starling?",
+                "Exit ZenLauncher?",
             );
             let bw = (width - 52.0) * 0.5;
             button(
@@ -3907,6 +3933,20 @@ impl Launcher {
                 self.list_targets.push((rect, action));
                 self.targets.push((rect, action));
             }
+            let attribution = ui.fit_text(
+                Face::Regular,
+                10.5,
+                "ZenLauncher is an unofficial fork based on Starling • github.com/starling-client/starling",
+                content_w,
+            );
+            ui.text(
+                Face::Regular,
+                10.5,
+                content_x,
+                h - 30.0,
+                my3_muted(),
+                &attribution,
+            );
             return;
         }
 
@@ -4317,7 +4357,7 @@ impl Launcher {
                 if cy + prev_h >= list_top && cy <= list_bottom {
                     ui.rounded(px, cy, pw, prev_h, 16.0, resolved.surface);
                     ui.clipped([px + 2.0, cy + 2.0, pw - 4.0, prev_h - 4.0], |ui| {
-                        ui.draw_theme_background(
+                        ui.draw_zen_background(
                             px + 2.0,
                             cy + 2.0,
                             pw - 4.0,
@@ -4459,7 +4499,7 @@ impl Launcher {
                 }
                 cy += 50.0;
 
-                // 3. Preset Themes Grid (8 Presets: 2 rows x 4 columns on wide, or 4 rows x 2 columns on compact)
+                // 3. Preset Themes Grid (9 presets: responsive columns on wide and compact screens)
                 ui.text(
                     Face::SemiBold,
                     12.5,
@@ -5977,7 +6017,7 @@ impl Launcher {
             Some(Action::GameFiles) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
                     "Game files opened. Worlds, mods, packs, shaders and reports are available here."
-                } else { "Open system Files > Starling." }.into();
+                } else { "Open system Files > ZenLauncher." }.into();
             }
             Some(Action::WorldFiles) => {
                 let id = crate::ha_launcher::document_store::folder_id(
@@ -5986,7 +6026,7 @@ impl Launcher {
                 );
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "In Android Files, select a complete world folder, then Copy to a folder you choose."
-                } else { "Open system Files > Starling > Worlds. Copy complete world folders while the game is closed." }.into();
+                } else { "Open system Files > ZenLauncher > Worlds. Copy complete world folders while the game is closed." }.into();
             }
             Some(Action::WorkerLimit) => self.open_chooser(chooser::Kind::WorkerLimit),
             Some(Action::ChooseWorkerLimit(limit)) => {
@@ -6042,7 +6082,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "Opened in Files. Return here after copying files.".into()
                 } else {
-                    "Open the system Files app and choose Starling.".into()
+                    "Open the system Files app and choose ZenLauncher.".into()
                 };
             }
             Some(Action::Import(kind)) => {
@@ -6387,7 +6427,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
                     "Opened Reports folder in system Files.".into()
                 } else {
-                    "Reports are saved in Starling's diagnostics.".into()
+                    "Reports are saved in ZenLauncher's diagnostics.".into()
                 };
             }
             Some(Action::ToggleOpenDirectly) => {
@@ -6395,11 +6435,11 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
                     format!(
-                        "Starling now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
+                        "ZenLauncher now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
                         self.catalog.config.profile + 1
                     )
                 } else {
-                    "Starling opens in the launcher.".into()
+                    "ZenLauncher opens in the launcher.".into()
                 };
             }
             Some(Action::ToggleLauncherAnimations) => {
@@ -6479,7 +6519,7 @@ impl Launcher {
                     && appearance == crate::ha_launcher::client::ui_theme::ThemeAppearance::Dark
                 {
                     self.catalog.config.theme.preset =
-                        crate::ha_launcher::client::ui_theme::ThemePreset::ObsidianViolet;
+                        crate::ha_launcher::client::ui_theme::ThemePreset::ZenGlass;
                 }
                 crate::ha_launcher::client::ui_theme::set_active_theme(
                     self.catalog.config.theme.resolve(),

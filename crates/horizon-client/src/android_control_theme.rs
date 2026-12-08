@@ -14,7 +14,7 @@
 //! function draws and hit-tests, so they never disagree.
 use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
-use std::{cell::RefCell, collections::HashMap, path::Path};
+use std::{cell::RefCell, collections::HashMap, path::Path, sync::OnceLock};
 
 /// A Horizon-only preference from `horizon.txt` beside `options.txt`
 /// (`key:value` lines), so vanilla's options file stays exactly as vanilla
@@ -104,6 +104,7 @@ pub fn set_ui_scale_percent(percent: u32) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
     HorizonLogo,
+    ZenLogo,
     ChevronDown,
     Play,
     Mods,
@@ -241,6 +242,12 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             let right_bar = seg_dist(u, v, 0.78, 0.16, 0.78, 0.84) <= 0.095;
             let bridge = seg_dist(u, v, 0.22, 0.56, 0.78, 0.42) <= 0.088;
             left_bar || right_bar || bridge
+        }
+        Icon::ZenLogo => {
+            let top = seg_dist(u, v, 0.20, 0.24, 0.80, 0.24) <= 0.072;
+            let diagonal = seg_dist(u, v, 0.78, 0.28, 0.22, 0.74) <= 0.072;
+            let bottom = seg_dist(u, v, 0.20, 0.78, 0.80, 0.78) <= 0.072;
+            top || diagonal || bottom
         }
         Icon::ChevronDown => {
             seg_dist(u, v, 0.24, 0.38, 0.50, 0.64) <= 0.075
@@ -752,6 +759,27 @@ impl Cache {
     }
 }
 
+type ZenBackground = (u32, u32, Vec<u8>);
+
+/// The bundled, original ZenLauncher key art is decoded once and then uploaded to the HUD atlas
+/// through the normal image cache. No game assets are embedded in the APK.
+#[cfg(target_os = "android")]
+fn zen_background() -> &'static Option<ZenBackground> {
+    static IMAGE: OnceLock<Option<ZenBackground>> = OnceLock::new();
+    IMAGE.get_or_init(|| {
+        let bytes = include_bytes!("../assets/zen-launcher-bg.jpg");
+        let image = image::load_from_memory(bytes).ok()?;
+        let rgba = image.to_rgba8();
+        Some((rgba.width(), rgba.height(), rgba.into_raw()))
+    })
+}
+
+#[cfg(not(target_os = "android"))]
+fn zen_background() -> &'static Option<ZenBackground> {
+    static NONE: Option<ZenBackground> = None;
+    &NONE
+}
+
 /// One frame of design-system drawing, in dp: the
 /// launcher's logical pixels, scaled so the screen reads like the launcher's
 /// 1040x700 window at any size.
@@ -1075,6 +1103,81 @@ impl<'a> Ui<'a> {
         let shadow = color::with_alpha(theme.surface_selected, 0.92);
         self.icon(Icon::HorizonLogo, x, y + 0.5, size, shadow);
         self.icon(Icon::HorizonLogo, x, y, size, primary);
+    }
+
+    /// ZenLauncher's own compact `Z` mark. Kept as a vector so it stays crisp at any DPI.
+    pub fn zen_logo(&mut self, x: f32, y: f32, size: f32) {
+        let theme = active_theme();
+        self.icon(
+            Icon::ZenLogo,
+            x,
+            y + 0.8,
+            size,
+            color::with_alpha(color::hex(0x000000, 255), 0.55),
+        );
+        self.icon(Icon::ZenLogo, x, y, size, theme.accent);
+    }
+
+    /// A restrained Liquid-Glass-style functional surface.
+    ///
+    /// Apple's Liquid Glass belongs to navigation and controls, not the content layer, so the
+    /// launcher uses this for pills, floating controls and modal chrome while cards keep their
+    /// normal material. The edge highlight and layered translucency approximate the system
+    /// material without an expensive full-screen refraction pass on mobile GPUs.
+    pub fn glass_panel(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, accent: bool) {
+        if w <= 2.0 || h <= 2.0 {
+            return;
+        }
+        let theme = active_theme();
+        let r = radius.clamp(0.0, w.min(h) * 0.5);
+        self.rounded(
+            x,
+            y + 5.0,
+            w,
+            h,
+            r,
+            color::with_alpha(color::hex(0x000000, 255), 0.22),
+        );
+        self.rounded(x, y, w, h, r, color::with_alpha(theme.surface_bright, 0.56));
+        self.rounded(
+            x + 1.0,
+            y + 1.0,
+            w - 2.0,
+            h - 2.0,
+            (r - 1.0).max(0.0),
+            color::with_alpha(theme.surface, 0.14),
+        );
+        self.stroke_rounded(
+            x,
+            y,
+            w,
+            h,
+            r,
+            1.15,
+            if accent {
+                color::with_alpha(theme.accent, 0.62)
+            } else {
+                color::with_alpha(theme.border_strong, 0.70)
+            },
+        );
+        self.stroke_rounded(
+            x + 1.4,
+            y + 1.4,
+            w - 2.8,
+            h - 2.8,
+            (r - 1.4).max(0.0),
+            0.65,
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.15),
+        );
+        let highlight_w = (w - r * 1.4).max(1.0);
+        self.rounded(
+            x + (w - highlight_w) * 0.5,
+            y + 1.1,
+            highlight_w,
+            0.9,
+            0.45,
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.24),
+        );
     }
 
     pub fn m3_switch(&mut self, x: f32, y: f32, on: bool) {
@@ -1727,6 +1830,71 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// ZenLauncher's cinematic background: original voxel key art, a left-side legibility veil,
+    /// a bottom fade and restrained accent bloom. Light themes keep the normal material background.
+    pub fn draw_zen_background(&mut self, x: f32, y: f32, w: f32, h: f32, theme: &ResolvedTheme) {
+        if theme.is_light {
+            self.draw_theme_background(x, y, w, h, theme);
+            return;
+        }
+        self.fill(x, y, w, h, theme.bg_solid);
+        if let Some((iw, ih, rgba)) = zen_background() {
+            let scale = (w / *iw as f32).max(h / *ih as f32);
+            let dw = *iw as f32 * scale;
+            let dh = *ih as f32 * scale;
+            let dx = x + (w - dw) * 0.5;
+            let dy = y + (h - dh) * 0.5;
+            self.clipped([x, y, w, h], |ui| {
+                ui.image("zen-launcher-bg", *iw, *ih, rgba, dx, dy, dw, dh);
+            });
+        }
+        // Darken the navigation/content side without flattening the hero landscape.
+        self.fill_gradient(
+            x,
+            y,
+            w,
+            h,
+            GradientDirection::Horizontal,
+            color::hex(0x05040B, 238),
+            color::hex(0x05040B, 42),
+            None,
+            20,
+        );
+        self.fill_gradient(
+            x,
+            y,
+            w,
+            h,
+            GradientDirection::Vertical,
+            color::hex(0x05040B, 0),
+            color::hex(0x05040B, 218),
+            None,
+            16,
+        );
+        // Cheap layered blooms: no full-screen blur shader, so the launcher stays light on phones.
+        for i in 0..5 {
+            let t = i as f32 / 5.0;
+            let gw = w * (0.52 - t * 0.18);
+            let gh = h * (0.62 - t * 0.20);
+            self.rounded(
+                x + w - gw * 0.78,
+                y - gh * 0.30,
+                gw,
+                gh,
+                gw.min(gh) * 0.5,
+                color::with_alpha(theme.accent, 0.018 + t * 0.010),
+            );
+        }
+        self.rounded(
+            x + w * 0.66,
+            y + h * 0.48,
+            w * 0.42,
+            h * 0.58,
+            w * 0.21,
+            color::with_alpha(color::hex(0x22D3EE, 255), 0.022),
+        );
+    }
+
     // ---- the launcher's components & animated Horizon intro ----
 
     /// Draws the procedural crisp vector Horizon `H` mark centered at `(cx, cy)` in `size x size` dp:
@@ -1969,39 +2137,13 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let top = (ui.h - block) / 2.0;
     let cx = ui.w / 2.0;
 
-    // Crisp vector H mark centered symmetrically above the wordmark
+    // ZenLauncher's own vector Z mark, centered above the wordmark.
     let mark_s = (size * 0.62).clamp(28.0, 52.0);
     let mark_cy = (top - mark_s * 0.72).max(mark_s * 0.6);
-    let bar_w = (mark_s * 0.14).max(3.0);
-    let bar_h = (mark_s * 0.56).max(10.0);
-    let off_x = mark_s * 0.18;
     let accent = active_theme().accent;
-    ui.rounded(
-        cx - off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
-        bar_h,
-        bar_w * 0.5,
-        BOOT_TEXT,
-    );
-    ui.rounded(
-        cx + off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
-        bar_h,
-        bar_w * 0.5,
-        accent,
-    );
-    ui.rounded(
-        cx - off_x,
-        mark_cy - bar_w * 0.45,
-        off_x * 2.0,
-        bar_w * 0.9,
-        bar_w * 0.45,
-        accent,
-    );
+    ui.zen_logo(cx - mark_s * 0.5, mark_cy - mark_s * 0.5, mark_s);
 
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starling");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "ZenLauncher");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,
@@ -2009,7 +2151,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         cx,
         sub_y,
         BOOT_LOG,
-        "Minecraft on Android, in Rust",
+        "MINECRAFT RUST EDITION  •  ANDROID",
     );
 
     // Symmetrical centered startup progress bar below the tagline
@@ -2099,6 +2241,7 @@ fn wrapping_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec
 #[serde(rename_all = "kebab-case")]
 pub enum ThemePreset {
     #[default]
+    ZenGlass,
     ObsidianViolet,
     CyberCyan,
     EmeraldForest,
@@ -2110,7 +2253,8 @@ pub enum ThemePreset {
 }
 
 impl ThemePreset {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
+        Self::ZenGlass,
         Self::ObsidianViolet,
         Self::CyberCyan,
         Self::EmeraldForest,
@@ -2123,6 +2267,7 @@ impl ThemePreset {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::ZenGlass => "Zen Glass",
             Self::ObsidianViolet => "Obsidian Violet",
             Self::CyberCyan => "Cyber Cyan",
             Self::EmeraldForest => "Emerald Forest",
@@ -2136,6 +2281,7 @@ impl ThemePreset {
 
     pub fn subtitle(self) -> &'static str {
         match self {
+            Self::ZenGlass => "Cinematic voxel glass · violet / cyan",
             Self::ObsidianViolet => "Signature Horizon dark violet",
             Self::CyberCyan => "Deep slate with electric cyan",
             Self::EmeraldForest => "Woodland moss with emerald mint",
@@ -2150,6 +2296,9 @@ impl ThemePreset {
     /// Returns `(bg_rgb, surface_rgb, accent_rgb, grad_start_rgb, grad_mid_rgb, grad_end_rgb, is_light)`
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
+            Self::ZenGlass => (
+                0x07080F, 0x111426, 0x9B7CFF, 0x0B0A1A, 0x11102A, 0x05060B, false,
+            ),
             Self::ObsidianViolet | Self::Custom => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
             ),
@@ -2296,16 +2445,16 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            preset: ThemePreset::ObsidianViolet,
+            preset: ThemePreset::ZenGlass,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Solid,
-            custom_bg_hex: "#13111C".into(),
-            custom_surface_hex: "#1D192B".into(),
-            custom_accent_hex: "#9A7BFF".into(),
+            background_mode: BackgroundMode::Gradient,
+            custom_bg_hex: "#07080F".into(),
+            custom_surface_hex: "#111426".into(),
+            custom_accent_hex: "#9B7CFF".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#1A1333".into(),
-            gradient_mid_hex: "#131A2E".into(),
-            gradient_end_hex: "#0D0B14".into(),
+            gradient_start_hex: "#0B0A1A".into(),
+            gradient_mid_hex: "#11102A".into(),
+            gradient_end_hex: "#05060B".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
         }
@@ -2415,22 +2564,22 @@ impl LauncherThemeConfig {
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#13111C".into();
+            self.custom_bg_hex = "#07080F".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
-            self.custom_surface_hex = "#1D192B".into();
+            self.custom_surface_hex = "#111426".into();
         }
         if parse_hex_color(&self.custom_accent_hex).is_none() {
-            self.custom_accent_hex = "#9A7BFF".into();
+            self.custom_accent_hex = "#9B7CFF".into();
         }
         if parse_hex_color(&self.gradient_start_hex).is_none() {
-            self.gradient_start_hex = "#1A1333".into();
+            self.gradient_start_hex = "#0B0A1A".into();
         }
         if parse_hex_color(&self.gradient_mid_hex).is_none() {
-            self.gradient_mid_hex = "#131A2E".into();
+            self.gradient_mid_hex = "#11102A".into();
         }
         if parse_hex_color(&self.gradient_end_hex).is_none() {
-            self.gradient_end_hex = "#0D0B14".into();
+            self.gradient_end_hex = "#05060B".into();
         }
     }
 
@@ -2856,8 +3005,9 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#13111C");
+        assert_eq!(cfg.custom_bg_hex, "#07080F");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
+        assert_eq!(LauncherThemeConfig::default().preset, ThemePreset::ZenGlass);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);
         let light = cfg.resolve();

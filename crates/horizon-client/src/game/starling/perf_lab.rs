@@ -1,4 +1,4 @@
-//! Starling's performance test (the 0.8.1 test builds): which way of drawing runs fastest on the
+//! ZenLauncher's performance test (the 0.8.1 test builds): which way of drawing runs fastest on the
 //! player's phone, found while they play, and the average frame rate of each setup they play with.
 //!
 //! The guided test needs nothing from the player: it starts on its own in a test build (or from
@@ -31,7 +31,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const SESSIONS: &str = "perf-sessions.json";
 const CHOICES: &str = "perf-lab.json";
-const REPORTS: &str = "https://191-234-193-205.sslip.io/v1/perf";
 /// No input for this long: the player is away, and frames stop counting.
 const IDLE: Duration = Duration::from_secs(30);
 /// After a menu or a pause, frames count again from this long on (the world settles).
@@ -293,7 +292,7 @@ pub(super) struct PerfLab {
     guided: Option<Guided>,
     /// The guided test's fastest way of drawing, when it beat the device's own.
     fastest: Option<(Choices, f64, f64)>,
-    /// This APK's version when it is a test build (Starling Preview), looked up once.
+    /// This APK's version when it is a test build (ZenLauncher Preview), looked up once.
     test_build: Option<Option<String>>,
     /// Seconds of counted play, and when the setups were last sent.
     played: f64,
@@ -320,15 +319,14 @@ fn folder() -> PathBuf {
     horizon_client::logging::private_home().join("performance")
 }
 
-/// This APK's version where it is a test build: a Starling Preview, never a release, started with
-/// `STARLING_PERF_TEST=1` (a line of `horizon-args.txt`). Only then does the guided test start on
-/// its own and reports go out. Every Preview started it, once per version, so again with each new
-/// development APK, and `REPORTS` is the Azure gateway, gone since 2026-11-14. A Calibrate button
-/// that sends nothing is to take its place.
+/// This APK's version where it is a test build: a ZenLauncher Preview, never a release, started with
+/// `ZENLAUNCHER_PERF_TEST=1` (a line of `horizon-args.txt`). Only then does the guided test start
+/// on its own. Reports stay local unless the operator sets `ZENLAUNCHER_PERF_REPORT_URL` to an
+/// HTTPS endpoint they control; no upstream telemetry service is used.
 fn test_build() -> Option<String> {
     #[cfg(target_os = "android")]
     {
-        if std::env::var_os("STARLING_PERF_TEST").is_none_or(|on| on != "1") {
+        if std::env::var_os("ZENLAUNCHER_PERF_TEST").is_none_or(|on| on != "1") {
             return None;
         }
         crate::android::app_version()
@@ -341,8 +339,15 @@ fn test_build() -> Option<String> {
     }
 }
 
-/// Sends a report to the build gateway, on a thread of its own.
+/// Sends a report only to an explicitly configured ZenLauncher endpoint, on its own thread.
 fn send(report: Value) {
+    let Ok(url) = std::env::var("ZENLAUNCHER_PERF_REPORT_URL") else {
+        return;
+    };
+    if !url.starts_with("https://") {
+        log::warn!("ZenLauncher: performance report endpoint must use HTTPS; report kept local");
+        return;
+    }
     let spawned = std::thread::Builder::new()
         .name("Performance report".into())
         .spawn(move || {
@@ -351,16 +356,19 @@ fn send(report: Value) {
                 .timeout_connect(Duration::from_secs(15))
                 .timeout_read(Duration::from_secs(30))
                 .build()
-                .post(REPORTS)
+                .post(&url)
                 .set("Content-Type", "application/json")
                 .send_bytes(&body);
             match result {
-                Ok(_) => log::info!("Starling: performance report sent ({} bytes)", body.len()),
-                Err(e) => log::warn!("Starling: performance report not sent: {e}"),
+                Ok(_) => log::info!(
+                    "ZenLauncher: performance report sent ({} bytes)",
+                    body.len()
+                ),
+                Err(e) => log::warn!("ZenLauncher: performance report not sent: {e}"),
             }
         });
     if let Err(e) = spawned {
-        log::warn!("Starling: performance report: {e}");
+        log::warn!("ZenLauncher: performance report: {e}");
     }
 }
 
@@ -393,7 +401,7 @@ impl PerfLab {
         if let Err(e) =
             std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(CHOICES), text))
         {
-            log::warn!("Starling: performance test: {e}");
+            log::warn!("ZenLauncher: performance test: {e}");
         }
     }
 
@@ -775,7 +783,7 @@ impl Game<'_> {
             told: None,
         });
         self.perf_lab.choose(Choices::default());
-        log::info!("Starling: guided performance test started");
+        log::info!("ZenLauncher: guided performance test started");
     }
 
     /// One counted frame of the guided test: it adds to the way of drawing in play, and tells
@@ -850,7 +858,7 @@ impl Game<'_> {
             lang::tr("starling.perf.guided.done_auto", &[&format!("{own:.0}")])
         };
         self.system_message(Text::literal(message));
-        log::info!("Starling: guided performance test done");
+        log::info!("ZenLauncher: guided performance test done");
         if let Some(app) = self.perf_lab_test_build() {
             let mut report = self.perf_lab.report("guided", self.perf_lab_device(), &app);
             report["guided"] = Value::Array(
@@ -878,7 +886,7 @@ impl Game<'_> {
         let text = match serde_json::to_vec_pretty(&self.perf_lab.file(self.perf_lab_device())) {
             Ok(text) => text,
             Err(e) => {
-                log::warn!("Starling: performance test: {e}");
+                log::warn!("ZenLauncher: performance test: {e}");
                 return;
             }
         };
@@ -890,7 +898,7 @@ impl Game<'_> {
                 .and_then(|()| std::fs::write(&stage, &text))
                 .and_then(|()| std::fs::rename(&stage, &path));
             if let Err(e) = result {
-                log::warn!("Starling: performance test: {}: {e}", path.display());
+                log::warn!("ZenLauncher: performance test: {}: {e}", path.display());
             }
         };
         if now {
@@ -899,7 +907,7 @@ impl Game<'_> {
             .name("Performance test".into())
             .spawn(write)
         {
-            log::warn!("Starling: performance test: {e}");
+            log::warn!("ZenLauncher: performance test: {e}");
         }
     }
 
@@ -926,7 +934,7 @@ impl Game<'_> {
             10 => {
                 if let Some(g) = self.perf_lab.guided.take() {
                     self.perf_lab.choose(g.before);
-                    log::info!("Starling: guided performance test stopped");
+                    log::info!("ZenLauncher: guided performance test stopped");
                 } else {
                     self.perf_lab_guided_start();
                 }
@@ -972,7 +980,7 @@ impl Game<'_> {
             }
             _ => return,
         }
-        log::info!("Starling: performance test choices {c:?}");
+        log::info!("ZenLauncher: performance test choices {c:?}");
         self.perf_lab.choose(c);
         self.perf_lab.save_choices();
     }
@@ -1452,16 +1460,16 @@ fn delete_test_world(saves: &Path) -> bool {
     }
     if !world.join(benchmark::MARKER).exists() {
         log::warn!(
-            "Starling: calibration: {} is not the test world: it stays",
+            "ZenLauncher: calibration: {} is not the test world: it stays",
             world.display()
         );
         return true;
     }
     if let Err(e) = horizon_client::title::world_management::delete(saves, benchmark::WORLD) {
-        log::warn!("Starling: calibration: deleting the test world: {e}");
+        log::warn!("ZenLauncher: calibration: deleting the test world: {e}");
         let game_dir = saves.parent().unwrap_or(saves);
         if let Err(e) = benchmark::replace_world(game_dir) {
-            log::warn!("Starling: calibration: deleting the test world: {e}");
+            log::warn!("ZenLauncher: calibration: deleting the test world: {e}");
         }
     }
     !world.exists()
@@ -1521,7 +1529,7 @@ impl Game<'_> {
                 self.perf_lab.calibrated = None;
                 self.perf_lab.calibrate_stopped = None;
                 self.perf_lab.save_choices();
-                log::info!("Starling: calibration: back to Auto");
+                log::info!("ZenLauncher: calibration: back to Auto");
             }
             _ => {}
         }
@@ -1539,7 +1547,7 @@ impl Game<'_> {
         let game_dir = match std::env::current_dir() {
             Ok(dir) => dir,
             Err(e) => {
-                log::warn!("Starling: calibration: {e}");
+                log::warn!("ZenLauncher: calibration: {e}");
                 return;
             }
         };
@@ -1549,7 +1557,7 @@ impl Game<'_> {
             None => self.perf_lab.choices,
         };
         let candidates = calibration_candidates(device, before);
-        log::info!("Starling: calibration started: {candidates:?}");
+        log::info!("ZenLauncher: calibration started: {candidates:?}");
         let shared = Shared::default();
         let control = Control(
             self.control
@@ -1561,7 +1569,7 @@ impl Game<'_> {
             .name("Calibration".into())
             .spawn(move || calibration_thread(control, theirs, game_dir, candidates));
         if let Err(e) = spawned {
-            log::warn!("Starling: calibration: {e}");
+            log::warn!("ZenLauncher: calibration: {e}");
             return;
         }
         self.perf_lab.calibrate_stopped = None;
@@ -1577,7 +1585,7 @@ impl Game<'_> {
             && let Err(e) =
                 self.handle_option_events(vec![horizon_client::options_ui::Event::Close])
         {
-            log::warn!("Starling: calibration: {e}");
+            log::warn!("ZenLauncher: calibration: {e}");
         }
     }
 
@@ -1672,7 +1680,7 @@ impl Game<'_> {
             let late = now.duration_since(since) >= CALIBRATE_CLEANUP;
             if gone || late {
                 if !gone {
-                    log::warn!("Starling: calibration: the test world stays (hidden)");
+                    log::warn!("ZenLauncher: calibration: the test world stays (hidden)");
                 }
                 if let Some(title) = self.title.as_mut() {
                     title.worlds_changed();
@@ -1697,13 +1705,13 @@ impl Game<'_> {
         };
         match result {
             Ok(found) => {
-                log::info!("Starling: calibration done: {found:?}");
+                log::info!("ZenLauncher: calibration done: {found:?}");
                 self.perf_lab.choose(found.choices);
                 self.perf_lab.calibrated = Some(found);
                 self.perf_lab.calibrate_stopped = None;
             }
             Err(e) => {
-                log::warn!("Starling: calibration stopped: {e}");
+                log::warn!("ZenLauncher: calibration stopped: {e}");
                 self.perf_lab.choose(run.before);
                 self.perf_lab.calibrate_stopped = Some(e);
             }
@@ -1770,7 +1778,7 @@ impl Game<'_> {
     /// (`execute_pause_action`): the run waits for the title, then deletes the world.
     fn perf_calibrate_leave_world(&mut self) {
         if let Err(e) = self.close_world() {
-            log::warn!("Starling: calibration: leaving the test world: {e}");
+            log::warn!("ZenLauncher: calibration: leaving the test world: {e}");
         }
     }
 }

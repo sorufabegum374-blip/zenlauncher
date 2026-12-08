@@ -1,12 +1,7 @@
 // game-module-cfg: target_os = "android"
-//! Android: the prompt, over the title screen, when GitHub has a newer Starling release than this
-//! one: the newest of the organisation's repository and Starling's own (starling_releases, which
-//! also keeps Horizon Android's releases and preview builds out). Update downloads its APK and
-//! hands it to Android's installer, which asks the player (and, the first time, to allow
-//! installing from Starling) and offers to open the game again once it is in; Tomorrow asks again
-//! in a day; No, at the next start. Only a release asks: a test build is signed with another key,
-//! and the release could not install over it (`STARLING_UPDATE_TEST=<version>` makes one ask as
-//! that version, to try the prompt).
+//! Android update prompt for an explicitly configured ZenLauncher release repository. No
+//! upstream repository is queried by default. A configured release downloads its APK, checks it,
+//! and hands it to Android's installer; the player always confirms installation.
 use super::Game;
 use horizon_client::{
     hud::HudBatch,
@@ -72,7 +67,7 @@ fn now() -> u64 {
 /// A repository's latest release, as GitHub's API serves it.
 fn latest(url: &str, current: &str) -> Result<serde_json::Value, String> {
     let text = ureq::get(url)
-        .set("User-Agent", &format!("Starling/{current}"))
+        .set("User-Agent", &format!("ZenLauncher/{current}"))
         .set("Accept", "application/vnd.github+json")
         .timeout(Duration::from_secs(15))
         .call()
@@ -85,15 +80,29 @@ fn latest(url: &str, current: &str) -> Result<serde_json::Value, String> {
 /// The newest Starling release on GitHub, when it is newer than `current` and has its APK: every
 /// repository asked, an error only when none answered.
 fn check(current: &str) -> Result<Option<Release>, String> {
+    // ZenLauncher only checks an explicitly configured release repository; never upstream's.
+    let Ok(repository) = std::env::var("ZENLAUNCHER_UPDATE_REPO") else {
+        return Ok(None);
+    };
+    let repository = repository.trim();
+    if repository.is_empty()
+        || !repository.split('/').all(|p| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
+    {
+        return Err("ZENLAUNCHER_UPDATE_REPO must be owner/repository.".into());
+    }
     let mut found = Vec::new();
     let mut errors = Vec::new();
-    for repository in releases::REPOSITORIES {
+    for repository in std::iter::once(repository) {
         match latest(&releases::latest_url(repository), current) {
             Ok(release) => found.extend(releases::update_in(&release, current)),
             Err(e) => errors.push(format!("{repository}: {e}")),
         }
     }
-    if errors.len() == releases::REPOSITORIES.len() {
+    if errors.len() == 1 {
         return Err(errors.join("; "));
     }
     Ok(releases::newest(found))
@@ -175,7 +184,7 @@ impl Game<'_> {
             offer.started = true;
             // An update installed, or one left: the APK goes.
             let _ = std::fs::remove_dir_all(updates());
-            let test = std::env::var("STARLING_UPDATE_TEST")
+            let test = std::env::var("ZENLAUNCHER_UPDATE_TEST")
                 .ok()
                 .filter(|v| !v.is_empty());
             let current = match (crate::android::app_version(), test) {
@@ -196,7 +205,7 @@ impl Game<'_> {
                     Ok(release) => {
                         if let Some(r) = &release {
                             log::info!(
-                                "Horizon: Starling {} is out (this is {current})",
+                                "Horizon: ZenLauncher {} is out (this is {current})",
                                 r.version
                             );
                         }
@@ -205,7 +214,7 @@ impl Game<'_> {
                             .unwrap_or_else(PoisonError::into_inner)
                             .release = release;
                     }
-                    Err(e) => log::info!("Horizon: could not look for a newer Starling: {e}"),
+                    Err(e) => log::info!("Horizon: could not look for a newer ZenLauncher: {e}"),
                 });
             return;
         }
@@ -264,23 +273,23 @@ impl Game<'_> {
         let version = &release.version;
         let (title, body, buttons): (String, String, &[&str]) = match &stage {
             Stage::Ask => (
-                format!("Starling {version} is out"),
+                format!("ZenLauncher {version} is out"),
                 format!(
-                    "Update now? Starling downloads it ({} MB) and Android installs it over this \
+                    "Update now? ZenLauncher downloads it ({} MB) and Android installs it over this \
                      one: your worlds and settings stay.",
                     mb(release.size)
                 ),
                 &["Update", "Tomorrow", "No"],
             ),
             Stage::Downloading => (
-                format!("Downloading Starling {version}"),
+                format!("Downloading ZenLauncher {version}"),
                 format!("{} of {} MB", mb(done), mb(total)),
                 &["Cancel"],
             ),
             Stage::Installing => (
-                format!("Install Starling {version}"),
+                format!("Install ZenLauncher {version}"),
                 "Android asks to install the update (the first time, to allow installs from \
-                 Starling). Once it is in, open Starling again."
+                 ZenLauncher). Once it is in, open ZenLauncher again."
                     .into(),
                 &["Install", "Later"],
             ),

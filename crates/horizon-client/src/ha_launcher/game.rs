@@ -55,6 +55,14 @@ impl Renderer {
         self.boot.suspend();
         self.suspended = true;
     }
+    /// One decoded frame for ZenLauncher's native motion background.
+    pub fn set_video_frame(&mut self, width: u32, height: u32, pixels: &[u8]) {
+        self.boot.set_video_frame(width, height, pixels);
+    }
+    /// Stop drawing the motion background (Battery Saver, Still Artwork, or a light theme).
+    pub fn clear_video_frame(&mut self) {
+        self.boot.clear_video_frame();
+    }
     /// The GUI atlas the launcher draws with, once it is built.
     pub fn set_loading_ui(&mut self, atlas: &HudAtlas, panorama: &Faces) -> Result<()> {
         atlas.font.reset_cache();

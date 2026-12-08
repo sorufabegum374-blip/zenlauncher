@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package dev.zenlauncher.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -33,9 +33,9 @@ import java.io.OutputStream;
  */
 public final class LauncherActivity extends Activity {
     /** The game's process id: start the game again once it has ended. */
-    static final String AFTER = "io.github.juanluci.starling.AFTER";
+    static final String AFTER = "dev.zenlauncher.android.AFTER";
     /** What the restart screen says while the game starts again (StarlingActivity.restart). */
-    static final String MESSAGE = "io.github.juanluci.starling.MESSAGE";
+    static final String MESSAGE = "dev.zenlauncher.android.MESSAGE";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +67,7 @@ public final class LauncherActivity extends Activity {
         } else if (file != null) {
             final AlertDialog copying =
                     new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setMessage("Handing the file to Starling...")
+                            .setMessage("Handing the file to ZenLauncher...")
                             .setCancelable(false)
                             .show();
             receive(this, file, new Runnable() {
@@ -247,7 +247,7 @@ public final class LauncherActivity extends Activity {
                     (cy - size * 0.065f) * u, paint);
 
             float titleY = cy + size * 0.68f;
-            text("STARLING", cx * u, titleY * u, 24f * u,
+            text("ZENLAUNCHER", cx * u, titleY * u, 24f * u,
                     Typeface.create("sans-serif-medium", Typeface.BOLD), textColor);
             float subY = titleY + 32f;
             text("RUST EDITION  •  ANDROID LAUNCHER", cx * u, subY * u, 11.5f * u,

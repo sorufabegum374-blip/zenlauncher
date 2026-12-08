@@ -39,6 +39,7 @@ pub(super) struct Launcher {
     gui: Option<game::UiResources>,
     gui_loader: Option<std::thread::JoinHandle<std::result::Result<game::UiResources, String>>>,
     pub(super) audio: Option<crate::ha_launcher::client::audio::Audio>,
+    music: crate::ha_launcher::media::MusicPlayer,
     cursor: (f64, f64),
     mouse_down: bool,
     feedback: Option<(pages::Action, Instant)>,
@@ -144,6 +145,12 @@ impl Launcher {
             catalog.status = "Previous Vulkan startup was interrupted. Using Vulkan compatibility; you can change Rendering mode in Settings.".into();
         }
         crate::ha_launcher::configure_input_mode(catalog.config.input_host);
+        crate::ha_launcher::media::configure_video(
+            catalog.config.zen_video,
+            catalog.config.super_perf_mode
+                || catalog.config.battery_perf_mode
+                || catalog.config.disable_launcher_animations,
+        );
         crate::ha_launcher::device_runtime::configure(catalog.config.device);
         crate::ha_launcher::client::ui_theme::set_ui_scale_percent(catalog.config.ui_scale_percent);
         crate::ha_launcher::client::ui_theme::motion::set_launcher_animations_disabled(
@@ -189,6 +196,7 @@ impl Launcher {
             gui: None,
             gui_loader: None,
             audio: None,
+            music: crate::ha_launcher::media::MusicPlayer::new(),
             cursor: (0.0, 0.0),
             mouse_down: false,
             feedback: None,
@@ -437,6 +445,8 @@ impl Launcher {
     }
 
     fn launch_game(&mut self) -> Result<()> {
+        self.music
+            .sync(false, self.catalog.config.zen_music_track, 0);
         let installed = crate::ha_launcher::client::official_install::ready(&self.home);
         crate::ha_launcher::configure_input_mode(self.catalog.config.input_host);
         crate::ha_launcher::device_runtime::configure(self.catalog.config.device);
@@ -481,6 +491,7 @@ impl Launcher {
 
 impl ApplicationHandler for Launcher {
     fn resumed(&mut self, events: &ActiveEventLoop) {
+        self.music.resume();
         self.configure_screen();
         if let Err(error) = self.open(events) {
             self.fail(error);
@@ -489,6 +500,7 @@ impl ApplicationHandler for Launcher {
     }
     fn suspended(&mut self, _events: &ActiveEventLoop) {
         crate::ha_launcher::diagnostics::heartbeat("suspended", || serde_json::json!({}));
+        self.music.suspend();
         self.drag = None;
         if let Some(renderer) = &mut self.renderer {
             renderer.suspend_surface();
@@ -663,6 +675,18 @@ impl ApplicationHandler for Launcher {
             }
             self.edit_text(out);
         }
+        crate::ha_launcher::media::configure_video(
+            self.catalog.config.zen_video,
+            self.catalog.config.super_perf_mode
+                || self.catalog.config.battery_perf_mode
+                || self.catalog.config.disable_launcher_animations,
+        );
+        self.music.sync(
+            self.catalog.config.zen_music,
+            self.catalog.config.zen_music_track,
+            self.catalog.config.zen_music_volume,
+        );
+        self.music.tick();
         if let Some(audio) = &mut self.audio {
             audio.tick(false, &Default::default());
         }
@@ -704,6 +728,7 @@ impl ApplicationHandler for Launcher {
                 .as_ref()
                 .is_some_and(|m| m.loading)
             || self.anim.is_active()
+            || crate::ha_launcher::media::video_enabled()
             || (self.catalog.page == Page::Skins && self.wardrobe.is_animating())
             || self
                 .feedback

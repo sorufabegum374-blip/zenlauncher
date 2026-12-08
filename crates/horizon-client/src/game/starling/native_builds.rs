@@ -1,18 +1,10 @@
 // game-module-cfg: target_os = "android"
-//! Android: native mods (docs/starling-native-mods.md). A native mod is compiled into the game, so
-//! playing with one is playing another build of this version's game library, made by GitHub
-//! (native-mods.yml) and published as assets of the native-builds release, the organisation's
-//! repository's and Starling's own both asked (starling_releases). This card lists the
-//! builds for this version, downloads one (its SHA-256 checked against the build's JSON), and
-//! chooses it for the next start: StarlingActivity loads it in place of the APK's library
-//! (NativeMods.java). It also stops using one, asks GitHub for another set (an issue the player
-//! submits), and says when the activity set a build aside. The Mods page says, above the mods,
-//! which game runs and which the next start runs (`native_game`).
-//!
-//! Compile waits for the service's answer on GitHub, not by asking the service
-//! (`starling_store`: its free plan counts every request), and with an APK whose game is a set of
-//! Rust libraries takes a library per mod from the store into the folder the game opens at its
-//! start (Compile v2, below).
+//! Android native mods for ZenLauncher. A native mod is compiled into the game, so playing with
+//! one means running another build of this version's game library. ZenLauncher does not query
+//! upstream prebuilt releases or use upstream build services: the player explicitly selects a
+//! compatible HTTPS build server, downloads are SHA-256 checked against their JSON, and the
+//! chosen library replaces the APK's library on the next start (`NativeMods.java`). The Mods page
+//! reports which game is running and which one the next start will run.
 use super::Game;
 use horizon_client::{
     hud::HudBatch,
@@ -31,16 +23,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use winit::event::{Touch, TouchPhase};
 
-/// The mod build service (packaging/android/mod_build_server.py), while the file that says where it
-/// is now (`releases::BUILD_SERVER_URL`) has never been read.
-const BUILD_SERVER: &str = "https://191-234-193-205.sslip.io";
-/// Beside the builds: the player's own build server (StarlingActivity.askBuildServer), and the last
-/// address the project published.
+/// The compatible build server the player explicitly selected (`StarlingActivity.askBuildServer`).
 const CUSTOM_SERVER: &str = "build-server";
-const PUBLISHED_SERVER: &str = "published-build-server";
 /// In the folder of a build from the player's own server: which one.
 const CAME_FROM: &str = "server";
-/// The button that compiles on GitHub's machines (`Act::CompileOnGithub`).
+/// Retained for older compiled callers; ZenLauncher requires an explicit compatible server.
+#[allow(dead_code)]
 const USE_GITHUB: &str = "Use GitHub (slower)";
 /// What the service takes in one request (`MAX_BODY`).
 const LARGEST_REQUEST: usize = 32 << 20;
@@ -126,7 +114,8 @@ enum Act {
     Retry,
     Close,
     Compile,
-    /// The same on GitHub's machines, through Starling's service: slower, with limits of its own.
+    /// Retained for older compiled callers; not offered by ZenLauncher.
+    #[allow(dead_code)]
     CompileOnGithub,
     /// Under a build: from the water to the rock and back.
     Switch,
@@ -138,29 +127,10 @@ fn dir() -> PathBuf {
     horizon_client::logging::private_home().join("native")
 }
 
-/// The build server the player chose in place of Starling's, if any.
+/// The compatible build server the player explicitly chose for ZenLauncher, if any.
 fn custom_server() -> Option<String> {
     let text = std::fs::read_to_string(dir().join(CUSTOM_SERVER)).ok()?;
     releases::build_server_address(&text)
-}
-
-/// Where Starling's own build service is: what the project publishes now, or the last it published
-/// when that can't be read.
-fn published_server(version: &str) -> String {
-    let file = dir().join(PUBLISHED_SERVER);
-    let published = get(releases::BUILD_SERVER_URL, version)
-        .and_then(|r| r.into_string().map_err(|e| e.to_string()))
-        .ok()
-        .and_then(|text| releases::build_server_address(&text));
-    if let Some(address) = published {
-        let _ = std::fs::create_dir_all(dir());
-        let _ = std::fs::write(&file, &address);
-        return address;
-    }
-    std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| releases::build_server_address(&text))
-        .unwrap_or_else(|| BUILD_SERVER.to_owned())
 }
 
 /// The other server the build `name` came from, if it did.
@@ -305,7 +275,7 @@ impl OnPhone {
     }
 }
 
-/// A file of `horizon-native-mods/` a native mod may be: Starling's `.hnmod` (Open with) or the
+/// A file of `horizon-native-mods/` a native mod may be: ZenLauncher's `.hnmod` (Open with) or the
 /// `.hmod` Horizon's catalog installs a native mod as, in either format (`native::Any`), which
 /// tells the rest apart.
 fn native_file(path: &std::path::Path) -> bool {
@@ -368,35 +338,17 @@ fn get(url: &str, version: &str) -> Result<ureq::Response, String> {
         .timeout_read(Duration::from_secs(30))
         .build()
         .get(url)
-        .set("User-Agent", &format!("Starling/{version}"))
+        .set("User-Agent", &format!("ZenLauncher/{version}"))
         .call()
         .map_err(|e| e.to_string())
 }
 
 /// The builds made for `version`, in every repository's native-builds release (a repository
 /// without one has none).
-fn list(version: &str) -> Result<Vec<Build>, String> {
-    let mut lists = Vec::new();
-    let mut errors = Vec::new();
-    for repository in releases::REPOSITORIES {
-        let release = get(&releases::native_builds_url(repository), version)
-            .and_then(|r| r.into_string().map_err(|e| e.to_string()))
-            .and_then(|text| {
-                serde_json::from_str::<serde_json::Value>(&text).map_err(|e| e.to_string())
-            });
-        match release {
-            Ok(release) => lists.push(releases::native_builds_in(&release, version)),
-            Err(e) if e.contains("404") => {}
-            Err(e) => errors.push(e),
-        }
-    }
-    if lists.is_empty() {
-        return Err(errors
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| "No native mod builds have been made yet.".to_owned()));
-    }
-    Ok(releases::merge_native_builds(lists))
+fn list(_version: &str) -> Result<Vec<Build>, String> {
+    // Prebuilt native-mod releases belong to the upstream project's service. ZenLauncher
+    // does not query them; native mods are compiled only on a server the player selects.
+    Ok(Vec::new())
 }
 
 /// The build's library into files/native/NAME/, checked against its JSON, and chosen for the next
@@ -417,7 +369,7 @@ fn download(build: &Build, version: &str, shared: &Mutex<Shared>) -> Result<Stri
         ));
     }
     if about["version"].as_str() != Some(version) {
-        return Err(format!("That build is not for Starling {version}."));
+        return Err(format!("That build is not for ZenLauncher {version}."));
     }
     let want = about["sha256"].as_str().unwrap_or_default().to_owned();
     if want.len() != 64 {
@@ -670,7 +622,7 @@ struct StoreWanted {
     /// Those the store knows: each one's `.hmod` and its SHA-256, once each as `bundles_body`
     /// takes them.
     mods: Vec<(PathBuf, store::Wanted)>,
-    /// Starling's old bundles (`.hnmod`, or a `.hmod` in its format), by id: only the whole-game
+    /// ZenLauncher's old bundles (`.hnmod`, or a `.hmod` in its format), by id: only the whole-game
     /// Compile builds them.
     old: Vec<String>,
 }
@@ -745,16 +697,16 @@ fn compile_from_store(
     };
     let Some(own) = own_build() else {
         return Ok(FromStore::NotHere(
-            "This Starling doesn't say its build, so the mod store can't serve it.".into(),
+            "This ZenLauncher doesn't say its build, so the mod store can't serve it.".into(),
         ));
     };
     let StoreWanted { mods: wanted, old } = store_wanted()?;
-    // Starling's old bundles alone go to the whole-game Compile, as before. Beside mods the store
+    // ZenLauncher's old bundles alone go to the whole-game Compile, as before. Beside mods the store
     // plays they are left out of this game: one sent the whole set there, which builds no Preview
     // and no game made of libraries, and the store's mods failed with it (2026-11-20).
     if wanted.is_empty() && !old.is_empty() {
         return Ok(FromStore::NotHere(format!(
-            "{} {} Starling's old native mod format, which no longer compiles: install the \
+            "{} {} ZenLauncher's old native mod format, which no longer compiles: install the \
              Horizon version from the catalog.",
             old.join(", "),
             if old.len() == 1 { "is in" } else { "are in" }
@@ -765,7 +717,7 @@ fn compile_from_store(
     }
     if !old.is_empty() {
         log::warn!(
-            "Horizon: left out of this game, as Starling's old bundles only the whole-game \
+            "Horizon: left out of this game, as ZenLauncher's old bundles only the whole-game \
              Compile builds: {}",
             old.join(", ")
         );
@@ -814,14 +766,14 @@ fn compile_from_store(
         store::Plan::Fails { id, error } if error.contains(WHOLE_GAME) => {
             log::warn!("Horizon: {id} needs the whole-game Compile: {error}");
             return Ok(FromStore::NotHere(format!(
-                "{id} can't be compiled on this Starling yet (it needs the whole-game Compile). \
+                "{id} can't be compiled on this ZenLauncher yet (it needs the whole-game Compile). \
                  Turn it off on the Mods page to compile the others."
             )));
         }
         store::Plan::Fails { id, error } => return Err(format!("{id}: {error}")),
         store::Plan::NoBuild => {
             return Ok(FromStore::NotHere(format!(
-                "The mod store has no libraries for this Starling ({}, {abi}) yet. Try again in \
+                "The mod store has no libraries for this ZenLauncher ({}, {abi}) yet. Try again in \
                  a while.",
                 &own[..own.len().min(10)]
             )));
@@ -1363,11 +1315,12 @@ fn compile(version: &str, github: bool, shared: &Mutex<Shared>) -> Result<String
     };
     let for_development = std::env::var("HORIZON_BUILD_SERVER").ok();
     let custom = for_development.is_none().then(custom_server).flatten();
-    // Starling's own service builds in Starling's own repository, also before its answer says so.
-    let own_service = for_development.is_none() && custom.is_none();
-    let server = for_development
-        .or_else(|| custom.clone())
-        .unwrap_or_else(|| published_server(version));
+    // ZenLauncher never sends mods to the upstream owner's build service without the
+    // player explicitly choosing a compatible server.
+    let server = for_development.or_else(|| custom.clone()).ok_or_else(|| {
+        "Native mod builds need a compatible build server. Set one in Settings.".to_owned()
+    })?;
+    let own_service = for_development.is_some();
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(40))
@@ -1851,7 +1804,7 @@ impl Game<'_> {
                     "Native mods".to_owned(),
                     format!(
                         "{playing}{found} Native mods run with the game's full access. To add \
-                         one, open its .hnmod with Starling and press Compile on its row."
+                         one, open its .hnmod with ZenLauncher and press Compile on its row."
                     ),
                 )
             }
@@ -1866,7 +1819,7 @@ impl Game<'_> {
             Stage::Chosen(name) => {
                 acts.push(("Restart now".into(), Act::Restart));
                 danger = came_from(name).map(|host| {
-                    format!("This build came from {host}, not from Starling's server.")
+                    format!("This build came from {host}, the build server you selected.")
                 });
                 (
                     if name.starts_with(COMPILED) || name == NATIVE_LIBS {
@@ -1874,64 +1827,33 @@ impl Game<'_> {
                     } else {
                         format!("{} is ready", label(name))
                     },
-                    "It plays from the next start. If it closes before it shows, Starling starts \
+                    "It plays from the next start. If it closes before it shows, ZenLauncher starts \
                      without it the time after."
                         .into(),
                 )
             }
             Stage::Failed(e) => {
                 acts.push(("Try again".into(), Act::Retry));
-                if self.native_builds.compile_failed && custom_host.is_none() {
-                    acts.push((USE_GITHUB.into(), Act::CompileOnGithub));
-                }
                 ("Native mods".to_owned(), e.clone())
             }
             Stage::Warn(id) => {
-                let github = custom_host
-                    .is_none()
-                    .then(|| (USE_GITHUB.to_owned(), Act::CompileOnGithub));
-                let compile = ("Compile".to_owned(), Act::Compile);
-                // Use GitHub pressed on the Mods page: it comes first.
-                match github {
-                    Some(github) if self.native_builds.on_github => {
-                        acts.push(github);
-                        acts.push(compile);
-                    }
-                    github => {
-                        acts.push(compile);
-                        acts.extend(github);
-                    }
-                }
+                acts.push(("Compile".to_owned(), Act::Compile));
                 acts.push(("Build server...".into(), Act::Server));
-                danger = custom_host.map(|host| {
-                    format!(
-                        "{host} is not Starling's server. The game it sends back runs with full \
-                         access, including your worlds and your signed-in account. We take no \
-                         responsibility for it."
-                    )
+                danger = custom_host.as_ref().map(|_| {
+                    "The build server you selected receives native mod source. The game it \
+                         sends back runs with full access, including your worlds and your signed-in \
+                         account. Only use a server you operate or fully trust."
+                        .to_owned()
                 });
-                let on_github = if custom_host.is_none() {
-                    " Use GitHub compiles on GitHub's machines instead: it takes longer, and its \
-                     log is public."
-                } else {
-                    ""
-                };
-                let server = custom_host.map_or_else(
-                    || "Starling's build server".to_owned(),
-                    |host| format!("the build server at {host}"),
-                );
-                // Compile v2 (`compile`): with Starling's own service and an APK that plays a
-                // library per mod, each comes from the mod store, built once for this game.
-                let how = if custom_host.is_none() && loads_store_builds() {
-                    format!(
-                        "Starling downloads a library of each native mod turned on, made for \
-                         this game, from its mod store; {server} compiles the ones the store \
-                         doesn't have yet, in a few minutes. Then the game restarts with them."
-                    )
+                let how = if custom_host.is_none() {
+                    "Set a ZenLauncher-compatible build server first. ZenLauncher never sends \
+                     native mod source to ZenLauncher's service. Then press Compile again."
+                        .to_owned()
                 } else {
                     format!(
-                        "It is sent to {server}, which compiles the game with your native mods \
-                         in a few minutes; then the game restarts with them."
+                        "It is sent to the build server at {host}, which compiles the game with \
+                         your native mods in a few minutes; then the game restarts with them.",
+                        host = custom_host.as_deref().unwrap_or("the selected server")
                     )
                 };
                 (
@@ -1939,8 +1861,8 @@ impl Game<'_> {
                     format!(
                         "A native mod runs with the game's full access: it can do anything the \
                          game can on this phone, so only compile mods you trust. {how} If it \
-                         closes before it shows, Starling starts without it the time \
-                         after.{on_github}"
+                         closes before it shows, ZenLauncher starts without it the time \
+                         after."
                     ),
                 )
             }

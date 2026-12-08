@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package dev.zenlauncher.android;
 
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;

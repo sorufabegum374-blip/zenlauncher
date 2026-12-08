@@ -23,6 +23,7 @@ pub(crate) mod document_store;
 pub(crate) mod documents;
 pub(crate) mod gallery;
 pub(crate) mod launcher;
+pub(crate) mod media;
 pub(crate) mod native_ime;
 pub(crate) mod platform;
 pub(crate) mod search_queue;

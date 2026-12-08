@@ -420,6 +420,7 @@ mod hdr_stats;
 pub(crate) mod hud_coverage;
 mod in_flight;
 mod terrain_source;
+mod video_plane;
 pub use hdr::{Calibration as HdrCalibration, Output as HdrOutput};
 pub use output::{DisplayReading, EffectiveOutput, FrameConfiguration, FrameRequest};
 

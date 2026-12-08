@@ -1830,23 +1830,54 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// ZenLauncher's cinematic background: original voxel key art, a left-side legibility veil,
-    /// a bottom fade and restrained accent bloom. Light themes keep the normal material background.
+    /// ZenLauncher's cinematic still background: original voxel key art, a left-side legibility
+    /// veil, a bottom fade and restrained accent bloom. Light themes keep the normal material.
     pub fn draw_zen_background(&mut self, x: f32, y: f32, w: f32, h: f32, theme: &ResolvedTheme) {
+        self.draw_zen_background_inner(x, y, w, h, theme, false);
+    }
+
+    /// The live launcher background. When a motion clip is active its frame is already on the
+    /// GPU, so the HUD draws only the legibility veils and blooms over it.
+    pub fn draw_zen_background_live(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        theme: &ResolvedTheme,
+    ) {
+        self.draw_zen_background_inner(x, y, w, h, theme, true);
+    }
+
+    fn draw_zen_background_inner(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        theme: &ResolvedTheme,
+        live: bool,
+    ) {
         if theme.is_light {
-            self.draw_theme_background(x, y, w, h, theme);
+            if live && crate::ha_launcher::media::video_enabled() {
+                self.fill(x, y, w, h, color::with_alpha(theme.bg_solid, 220));
+            } else {
+                self.draw_theme_background(x, y, w, h, theme);
+            }
             return;
         }
-        self.fill(x, y, w, h, theme.bg_solid);
-        if let Some((iw, ih, rgba)) = zen_background() {
-            let scale = (w / *iw as f32).max(h / *ih as f32);
-            let dw = *iw as f32 * scale;
-            let dh = *ih as f32 * scale;
-            let dx = x + (w - dw) * 0.5;
-            let dy = y + (h - dh) * 0.5;
-            self.clipped([x, y, w, h], |ui| {
-                ui.image("zen-launcher-bg", *iw, *ih, rgba, dx, dy, dw, dh);
-            });
+        if !live || !crate::ha_launcher::media::video_enabled() {
+            self.fill(x, y, w, h, theme.bg_solid);
+            if let Some((iw, ih, rgba)) = zen_background() {
+                let scale = (w / *iw as f32).max(h / *ih as f32);
+                let dw = *iw as f32 * scale;
+                let dh = *ih as f32 * scale;
+                let dx = x + (w - dw) * 0.5;
+                let dy = y + (h - dh) * 0.5;
+                self.clipped([x, y, w, h], |ui| {
+                    ui.image("zen-launcher-bg", *iw, *ih, rgba, dx, dy, dw, dh);
+                });
+            }
         }
         // Darken the navigation/content side without flattening the hero landscape.
         self.fill_gradient(

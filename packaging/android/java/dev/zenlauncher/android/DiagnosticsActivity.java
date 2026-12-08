@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package dev.zenlauncher.android;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -61,7 +61,7 @@ public final class DiagnosticsActivity extends Activity {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(fill);
         drawable.setCornerRadius(dp(radius));
-        if (border) drawable.setStroke(dp(1), color(R.color.starling_rule));
+        if (border) drawable.setStroke(dp(1), color(R.color.zenlauncher_rule));
         return drawable;
     }
     private LinearLayout row(LinearLayout parent) {
@@ -92,22 +92,22 @@ public final class DiagnosticsActivity extends Activity {
         regular = Typeface.createFromAsset(getAssets(), "diagnostic-fonts/Geist-Regular.ttf");
         semibold = Typeface.createFromAsset(getAssets(), "diagnostic-fonts/Geist-SemiBold.ttf");
         FrameLayout backdrop = new FrameLayout(this);
-        backdrop.setBackgroundColor(color(R.color.starling_page));
+        backdrop.setBackgroundColor(color(R.color.zenlauncher_page));
         backdrop.setPadding(dp(24), dp(24), dp(24), dp(24));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(24);
         root.setPadding(pad, pad, pad, pad);
-        root.setBackground(shape(color(R.color.starling_page), 14, true));
+        root.setBackground(shape(color(R.color.zenlauncher_page), 14, true));
         TextView title = new TextView(this);
         title.setText(R.string.diagnostics_title);
         title.setTextSize(18);
-        title.setTextColor(color(R.color.starling_ink));
+        title.setTextColor(color(R.color.zenlauncher_ink));
         title.setTypeface(semibold);
         root.addView(title);
         status = new TextView(this);
         status.setTextSize(14);
-        status.setTextColor(color(R.color.starling_ink_soft));
+        status.setTextColor(color(R.color.zenlauncher_ink_soft));
         status.setTypeface(regular);
         status.setPadding(0, dp(18), 0, dp(18));
         status.setText(intro);
@@ -134,7 +134,7 @@ public final class DiagnosticsActivity extends Activity {
         TextView apiTitle = new TextView(this);
         apiTitle.setText(R.string.diagnostics_api);
         apiTitle.setTextSize(14);
-        apiTitle.setTextColor(color(R.color.starling_ink_soft));
+        apiTitle.setTextColor(color(R.color.zenlauncher_ink_soft));
         apiTitle.setTypeface(regular);
         apiTitle.setPadding(0, dp(12), 0, 0);
         root.addView(apiTitle);
@@ -162,7 +162,7 @@ public final class DiagnosticsActivity extends Activity {
         if (recovery) StartupRecovery.offered(this);
         File[] files = new File(getFilesDir(), "performance").listFiles();
         if (files != null) for (File file : files) {
-            if (file.isFile() && file.getName().matches("starling-diagnostics-[0-9]+\\.zip")
+            if (file.isFile() && file.getName().matches("zenlauncher-diagnostics-[0-9]+\\.zip")
                     && (latest == null || latest.compareTo(file.getName()) < 0)) latest = file.getName();
         }
     }
@@ -185,9 +185,9 @@ public final class DiagnosticsActivity extends Activity {
     }
     /** The accent for the primary action (and the graphics API in use), the soft fill for the rest. */
     private void style(Button button, boolean primary) {
-        int ink = color(primary ? R.color.starling_on_accent : R.color.starling_ink);
+        int ink = color(primary ? R.color.zenlauncher_on_accent : R.color.zenlauncher_ink);
         button.setTextColor(new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}}, new int[] {(ink & 0xffffff) | 0x66000000, ink}));
-        int fill = primary ? color(R.color.starling_accent) : ((color(R.color.starling_ink) & 0xffffff) | 0x14000000);
+        int fill = primary ? color(R.color.zenlauncher_accent) : ((color(R.color.zenlauncher_ink) & 0xffffff) | 0x14000000);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x24ecedf3), shape(fill, 10, false), null));
     }
     private void busy(boolean value) {
@@ -285,24 +285,24 @@ public final class DiagnosticsActivity extends Activity {
     private void showLog(String result) {
         final Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         FrameLayout backdrop = new FrameLayout(this);
-        backdrop.setBackgroundColor(color(R.color.starling_page));
+        backdrop.setBackgroundColor(color(R.color.zenlauncher_page));
         backdrop.setPadding(dp(24), dp(24), dp(24), dp(24));
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(24), dp(24), dp(24), dp(24));
-        card.setBackground(shape(color(R.color.starling_page), 14, true));
+        card.setBackground(shape(color(R.color.zenlauncher_page), 14, true));
         TextView title = new TextView(this);
         title.setText(R.string.diagnostics_view_log);
         title.setTextSize(18);
         title.setTypeface(semibold);
-        title.setTextColor(color(R.color.starling_ink));
+        title.setTextColor(color(R.color.zenlauncher_ink));
         card.addView(title);
         TextView text = new TextView(this);
         text.setTextIsSelectable(true);
         text.setText(result);
         text.setTypeface(Typeface.MONOSPACE);
         text.setTextSize(12);
-        text.setTextColor(color(R.color.starling_ink_soft));
+        text.setTextColor(color(R.color.zenlauncher_ink_soft));
         text.setPadding(0, dp(18), 0, dp(18));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(text);

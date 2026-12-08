@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build Starling's Android APK (Horizon on Android): horizon-android as a
-NativeActivity library.
+"""Build ZenLauncher's Android APK (Horizon/Starling on Android): horizon-android
+as a NativeActivity library.
 
 The APK holds the game library, the launcher icon, Starling Visuals and what prepares the game
 files on the phone (the Java launchers in native/ and original exporter classes/sources), and, on
@@ -12,14 +12,16 @@ horizon-prepare makes from the player's own copy are made on the phone, or copie
     python3 packaging/android/build_apk.py --no-build      # package the library built last
     python3 packaging/android/build_apk.py --install       # and adb install it
     python3 packaging/android/build_apk.py --zip           # and a zip of it to send
-    python3 packaging/android/build_apk.py --dev           # Starling Dev, beside the release
-    python3 packaging/android/build_apk.py --preview       # Starling Preview, the organisation's CI build
+    python3 packaging/android/build_apk.py --dev           # ZenLauncher Dev, beside the release
+    python3 packaging/android/build_apk.py --preview       # ZenLauncher Preview, a separate test install
 
 Needs the Android SDK (ANDROID_HOME, else the default folder) with the build-tools, platform and
 NDK pinned below, the aarch64-linux-android Rust target, cargo-ndk and a JDK (javac, keytool,
 apksigner), of the pinned Java major (currently 25). Original exporters are compiled
 on the host against checksum-pinned jars, which are never packaged. Without
-HORIZON_ANDROID_KEYSTORE it signs with a debug key kept in target/android.
+ZENLAUNCHER_ANDROID_KEYSTORE it signs with a debug key kept in target/android. Set
+ZENLAUNCHER_MSA_CLIENT_ID to your own Azure public-client application ID to enable
+Microsoft sign-in; Ely.by and offline profiles work without it.
 """
 
 import argparse
@@ -35,16 +37,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "io.github.juanluci.starling"
+APPLICATION_ID = "dev.zenlauncher.android"
 LABEL = "ZenLauncher"
-# --dev and --preview: an app of its own, installed beside the release (which a build signed with
-# another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
-# StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
-# CI builds, signed with that repository's test key: the release key stays out of it.
+# --dev and --preview: an app of its own, installed beside the release, with its own
+# ZenLauncherDev / ZenLauncherPreview folder, sign-in and game files. Release signing
+# must use ZenLauncher's own credentials; the debug key is only for local installs.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-VERSION_NAME = "0.9.0"
-VERSION_CODE = 14
+def release_keystore() -> str:
+    """ZenLauncher's release keystore; the old Horizon name is accepted for local migration."""
+    return os.environ.get("ZENLAUNCHER_ANDROID_KEYSTORE") or os.environ.get(
+        "HORIZON_ANDROID_KEYSTORE", ""
+    )
+
+
+VERSION_NAME = "0.1.0"
+VERSION_CODE = 1
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -166,6 +174,12 @@ def emutls_shared(ndk, abi):
 
 def build_library(profile, ndk, sdk, abi=ABI, packages=("horizon-android",)):
     env = dict(os.environ, ANDROID_NDK_HOME=str(ndk), ANDROID_HOME=str(sdk))
+    if not env.get("ZENLAUNCHER_MSA_CLIENT_ID", "").strip():
+        print(
+            "build_apk: ZENLAUNCHER_MSA_CLIENT_ID is not set; Microsoft sign-in stays "
+            "disabled in this APK (Ely.by and offline remain available).",
+            flush=True,
+        )
     # Preserve source identity in local diagnostic reports, including source builds.
     try:
         env["HORIZON_ANDROID_BUILD_COMMIT"] = subprocess.check_output(
@@ -332,7 +346,7 @@ def compile_java(build_tools, android_jar, out):
     for folder in (classes, dex):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "io/github/juanluci/starling/R.java"]
+    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "dev/zenlauncher/android/R.java"]
     run("javac", "--release", "8", "-nowarn", "-classpath", android_jar, "-d", classes, *sources)
     # A single archive also avoids cmd.exe's command-line limit on Windows.
     archive = out / "classes.jar"
@@ -381,7 +395,7 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
         target = res / folder
         target.mkdir(parents=True)
         shutil.copyfile(
-            ROOT / "packaging" / "icons" / "hicolor" / size / "apps" / "horizon.png",
+            ROOT / "packaging" / "icons" / "hicolor" / size / "apps" / "zenlauncher.png",
             target / "ic_launcher.png",
         )
     # The window themes (res/: the starting window's icon and background).
@@ -393,21 +407,21 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     dark = theme.split("pub const DARK: Palette = Palette {", 1)[1].split("};", 1)[0]
     colors = dict(re.findall(r"(\w+): 0x([0-9a-fA-F]{6})", dark))
     entries = "\n".join(
-        f'<color name="starling_{name}">#{colors[name]}</color>'
+        f'<color name="zenlauncher_{name}">#{colors[name]}</color>'
         for name in ("page", "rule", "ink", "ink_soft", "accent", "on_accent")
     )
-    (res / "values/starling-colors.xml").write_text(f"<resources>\n{entries}\n</resources>\n", encoding="utf-8")
+    (res / "values/zenlauncher-colors.xml").write_text(f"<resources>\n{entries}\n</resources>\n", encoding="utf-8")
     compiled = out / "compiled"
     shutil.rmtree(compiled, ignore_errors=True)
     compiled.mkdir()
     run(aapt2, "compile", "--dir", res, "-o", compiled)
     (out / "generated").mkdir(exist_ok=True)
     # Debuggable (adb's run-as reaches the app's own files) except when signed for a release.
-    debug = [] if os.environ.get("HORIZON_ANDROID_KEYSTORE") else ["--debug-mode"]
+    debug = [] if release_keystore() else ["--debug-mode"]
     run(
         aapt2, "link", "-o", out / "base.apk",
         "--manifest", out / "AndroidManifest.xml",
-        "--java", out / "generated", "--custom-package", "io.github.juanluci.starling",
+        "--java", out / "generated", "--custom-package", "dev.zenlauncher.android",
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", version_name(variant),
@@ -428,23 +442,30 @@ def add_code(base, libraries, dex, unsigned, abi=ABI):
 
 
 def sign(build_tools, aligned, apk, out):
-    keystore = os.environ.get("HORIZON_ANDROID_KEYSTORE")
-    alias = os.environ.get("HORIZON_ANDROID_KEY_ALIAS", "horizon-debug")
+    keystore = release_keystore()
+    alias = os.environ.get(
+        "ZENLAUNCHER_ANDROID_KEY_ALIAS",
+        os.environ.get("HORIZON_ANDROID_KEY_ALIAS", "zenlauncher-debug"),
+    )
     env = dict(os.environ)
+    for name in ("ZENLAUNCHER_ANDROID_STORE_PASSWORD", "ZENLAUNCHER_ANDROID_KEY_PASSWORD"):
+        legacy = name.replace("ZENLAUNCHER", "HORIZON")
+        if name not in env and legacy in env:
+            env[name] = env[legacy]
     if not keystore:
         keystore = out / "debug.keystore"
-        env["HORIZON_ANDROID_STORE_PASSWORD"] = env["HORIZON_ANDROID_KEY_PASSWORD"] = "android"
+        env["ZENLAUNCHER_ANDROID_STORE_PASSWORD"] = env["ZENLAUNCHER_ANDROID_KEY_PASSWORD"] = "android"
         if not keystore.exists():
             run(
                 "keytool", "-genkeypair", "-keystore", keystore, "-storepass", "android",
                 "-keypass", "android", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
-                "-validity", "10000", "-dname", "CN=Horizon Android debug",
+                "-validity", "10000", "-dname", "CN=ZenLauncher debug",
             )
     apksigner = tool(build_tools, "apksigner")
     run(
         apksigner, "sign", "--ks", keystore, "--ks-key-alias", alias,
-        "--ks-pass", "env:HORIZON_ANDROID_STORE_PASSWORD",
-        "--key-pass", "env:HORIZON_ANDROID_KEY_PASSWORD",
+        "--ks-pass", "env:ZENLAUNCHER_ANDROID_STORE_PASSWORD",
+        "--key-pass", "env:ZENLAUNCHER_ANDROID_KEY_PASSWORD",
         "--out", apk, aligned, env=env,
     )
     run(apksigner, "verify", apk)
@@ -515,11 +536,11 @@ def main():
     )
     parser.add_argument(
         "--dev", action="store_true",
-        help=f"Starling Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
+        help=f"ZenLauncher Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
     )
     parser.add_argument(
         "--preview", action="store_true",
-        help=f"Starling Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
+        help=f"ZenLauncher Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), a separate test install",
     )
     parser.add_argument("--abi", choices=TARGETS, default=ABI, help="Android ABI (default: arm64-v8a)")
     args = parser.parse_args()
@@ -576,7 +597,7 @@ def main():
     add_code(out / "base.apk", libraries, dex, out / "unsigned.apk", args.abi)
     aligned = out / "aligned.apk"
     run(tool(build_tools, "zipalign"), "-P", "16", "-f", "4", out / "unsigned.apk", aligned)
-    apk = out / f"starling{'-' + variant if variant else ''}-{VERSION_NAME}-{args.abi}.apk"
+    apk = out / f"zenlauncher{'-' + variant if variant else ''}-{VERSION_NAME}-{args.abi}.apk"
     sign(build_tools, aligned, apk, out)
     print(apk)
     if args.zip:

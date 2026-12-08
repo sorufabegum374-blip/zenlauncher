@@ -1,6 +1,6 @@
 # ZenLauncher
 
-ZenLauncher is an unofficial Android fork of **Starling**, the Android port of **Horizon: Minecraft Rust Edition**. The native Rust game engine is intentionally untouched in this first phase; the work here replaces the launcher shell and visual system.
+ZenLauncher is an unofficial Android fork of **Starling**, the Android port of **Horizon: Minecraft Rust Edition**. The native Rust game engine and launch handoff are preserved; ZenLauncher replaces the launcher shell, visual system, app identity and media layer.
 
 - Upstream: https://github.com/starling-client/starling
 - Upstream branch: `starling`
@@ -15,49 +15,93 @@ ZenLauncher is an unofficial Android fork of **Starling**, the Android port of *
 2. **Vault Launcher atmosphere** — cinematic dark depth, ambient violet/cyan glow, strong hero composition and compact information density.
 3. **Horizon/Starling functionality** — the existing native Android launcher, profiles, catalogs, accounts, worlds, packs, diagnostics and engine launch path remain the foundation.
 
-The bundled background is original AI-generated voxel key art. No Minecraft code, textures, sounds or other proprietary game assets are included.
+The bundled key art, motion backgrounds and music are original. No Minecraft code, textures, sounds, melodies or other proprietary game assets are included.
 
 ## Implemented in this branch
 
-- New default `ZenGlass` theme preset.
-- Original voxel-landscape launcher background with legibility veils and restrained accent bloom.
-- Vector `Z` brand mark and ZenLauncher boot/header branding.
+- New default `ZenGlass` theme preset and vector `Z` brand mark.
+- ZenLauncher boot, header, window, folder, notification and app-label branding.
+- Independent package identity: `dev.zenlauncher.android` (dev: `.dev`).
+- Original ZenLauncher launcher icon.
 - Liquid-Glass-style functional panels for navigation, account pill, control hub and primary action.
-- Glass primary/secondary button treatment.
+- Three selectable, seamless **actual motion backgrounds**:
+  - Night Drift — floating islands, moon and waterfall.
+  - Crystal Caverns — glowing crystals, pool and spores.
+  - Aurora Peaks — northern lights, mountains and snow.
+- Native dynamic-video texture with aspect-ratio cover fitting; no Java video surface, FFmpeg runtime or HUD-atlas growth.
+- Three selectable **original Minecraft-inspired ambient cues**:
+  - Midnight Blocks, Crystal Lullaby, Aurora Dreams.
+- Independent music volume and a 32-second native PCM loop through Starling's Rust audio mixer.
+- Battery Saver, Super Performance and reduced-motion settings automatically pause motion backgrounds.
+- Settings → Theme → **Zen Motion & Music** controls.
 - `RUST EDITION` status badge and native-engine launch copy.
-- Visible app/folder/notification rebranding to ZenLauncher.
 - Settings attribution line pointing back to Starling.
+- Configurable Microsoft public-client ID; no upstream owner's Azure app is used by default.
+
+## Motion and music implementation
+
+`design/generate_zen_media.py` reproducibly generates the media (requires Python, NumPy and Pillow). Motion clips are 640×360, 12 fps, 72-frame JPEG frame packs with a validated index (`ZENVID1`). The launcher decodes only the current frame, uploads it to one reusable GPU texture and draws it behind the HUD. Music is 22.05 kHz mono PCM synthesized from original chord voicings and motifs, then converted to native mixer samples once per track.
+
+```bash
+python3 design/generate_zen_media.py
+```
+
+This is real frame-by-frame video playback, not a CSS/animated-gradient approximation. It deliberately avoids adding a large platform video decoder to a 2 GB-class build environment and keeps Vulkan/OpenGL ES behaviour identical.
+
+## Horizon parity
+
+The fork starts from Starling's native Horizon-derived launcher rather than a mock shell. Profiles, instances, worlds, resource packs, native mods, shader packs, catalogs, file import/export, screenshots/gallery, touch-control editing, accounts, skins/capes, diagnostics and performance recording remain on the existing code paths.
+
+See `ZENLAUNCHER_PARITY.md` for the feature matrix and compatibility boundary.
 
 ## Performance scope
 
 A launcher UI cannot create in-game FPS. Horizon's performance comes from its native Rust client, no JVM/GC, native graphics backends, multithreaded world generation/lighting, efficient draw batching and lower memory use. ZenLauncher preserves that engine.
 
-Launcher-level improvements to pursue next:
+Launcher-level work in this branch:
+
+- Motion backgrounds decode one frame at a time into one texture, not an ever-growing atlas.
+- Performance/reduced-motion modes disable video automatically.
+- The launcher returns to 30 fps when idle and uses 60 fps only while motion or interaction needs it.
+- Music is synthesized offline and cached as samples; no network or game-resource dependency.
+
+Further work:
 
 - Cache manifest/catalog metadata and avoid repeated filesystem scans.
 - Prewarm install/resource checks off the UI thread.
-- Keep heavy animations disabled while the game is starting.
-- Minimize/hide the launcher immediately after a successful launch handoff.
 - Add launch-time and world-ready benchmarks separate from FPS benchmarks.
-- Add a low-power/reduced-motion mode that disables ambient blooms and long transitions.
+- Measure startup/FPS/memory on physical ARM64 devices before making performance claims.
 
-## Build status
+## Build
 
-The APK has **not** been built in this workspace yet. The sandbox currently has Rust 1.85, JDK 21 and no Android SDK/NDK, while upstream requires a newer Rust toolchain, JDK 25 and Android SDK/NDK components.
+The workspace toolchain is provisioned with Rust 1.95.0, JDK 25.0.5.1, Android SDK platform 36, build-tools 35.0.0, NDK r28c, the Android Rust target/rust-src and cargo-ndk.
 
-Expected upstream requirements:
+Validation completed in this workspace:
 
-- Rust 1.90+ (the historical Android branch documents Rust 1.95)
-- `aarch64-linux-android` target and `cargo-ndk`
-- JDK 25
-- Android SDK platform 36, build-tools 35.0.0, NDK r28c
-- Python 3.10+
+- All modified Rust files parse and pass `rustfmt`; `git diff --check` is clean.
+- Android XML resources compile with `aapt2`.
+- All Java launchers compile with `javac --release 8` and dex with D8.
+- The generated manifest reports `dev.zenlauncher.android.dev`, label `ZenLauncher Dev`, and the ZenLauncher icon.
+- Java native-method declarations match the renamed Rust JNI exports.
+- All three video packs and PCM tracks pass format/integrity checks.
+- The video WGSL shader parses and validates with the workspace's Naga version.
+- An isolated media-module type-check using matching native audio/resource API signatures passes.
 
-Build command after installing the required toolchain:
+A full Rust/Android library compile and successful APK have **not** yet been confirmed. The 2 GB sandbox has repeatedly hit memory/filesystem pressure while compiling the large upstream `horizon-world` dependency; this is a build-environment limit, not a reported Rust diagnostic.
 
 ```bash
-python3 packaging/android/build_apk.py
+# Local development install, signed with the generated debug key.
+ZENLAUNCHER_MSA_CLIENT_ID="<your-azure-public-client-id>" \
+  python3 packaging/android/build_apk.py --dev --profile dev --zip
 ```
+
+Use `--profile quick` or `--profile release` on a machine with enough RAM. The `quick` profile is upstream's iteration profile; `dev` is the low-memory fallback used in this sandbox. Output is written under `target/android/`.
+
+Microsoft sign-in requires ZenLauncher's own Azure public-client application approved for `XboxLive.signin offline_access`. Without `ZENLAUNCHER_MSA_CLIENT_ID`, the APK intentionally leaves Microsoft sign-in unconfigured; Ely.by and offline profiles remain available. Never embed a client secret in the APK.
+
+For release signing, set `ZENLAUNCHER_ANDROID_KEYSTORE`, `ZENLAUNCHER_ANDROID_KEY_ALIAS`, `ZENLAUNCHER_ANDROID_STORE_PASSWORD` and `ZENLAUNCHER_ANDROID_KEY_PASSWORD`. Without a keystore the build uses a locally generated ZenLauncher debug key; it is not a release key.
+
+ZenLauncher does not check Starling's GitHub releases, send native mods to Starling's build service, or upload performance reports to Starling. Automatic updates stay off until a `ZENLAUNCHER_UPDATE_REPO=owner/repository` integration is supplied. Native mod compilation requires the player to select a compatible HTTPS build server in the game's native-mods screen. Performance reports remain local unless an operator explicitly sets `ZENLAUNCHER_PERF_REPORT_URL` to an HTTPS endpoint they control.
 
 ## License and fork obligations
 

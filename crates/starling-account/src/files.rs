@@ -113,7 +113,7 @@ pub(crate) fn agent() -> ureq::Agent {
                 .timeout_read(Duration::from_secs(60))
                 // A connection kept for each download worker, and some to spare.
                 .max_idle_connections_per_host(8)
-                .user_agent(&format!("starling/{}", env!("CARGO_PKG_VERSION")))
+                .user_agent(&format!("zenlauncher/{}", env!("CARGO_PKG_VERSION")))
                 .build()
         })
         .clone()

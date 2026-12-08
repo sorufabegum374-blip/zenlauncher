@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package dev.zenlauncher.android;
 
 import android.Manifest;
 import android.app.AlertDialog;
@@ -184,7 +184,7 @@ public class StarlingActivity extends NativeActivity {
 
     /** Only the explicitly exported diagnostic ZIP is shared; no app data directory grant. */
     public void shareDiagnostic(final String name) {
-        if (!name.matches("starling-diagnostics-[0-9]+\\.zip")) return;
+        if (!name.matches("zenlauncher-diagnostics-[0-9]+\\.zip")) return;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 Uri uri = Uri.parse("content://" + getPackageName() + ".updates/diagnostics/" + name);
@@ -701,7 +701,7 @@ public class StarlingActivity extends NativeActivity {
                         }
                     }
                 })
-                .setNeutralButton("Use Starling's", new DialogInterface.OnClickListener() {
+                .setNeutralButton("Clear server", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         NativeMods.chooseBuildServer(StarlingActivity.this, null);
@@ -724,13 +724,13 @@ public class StarlingActivity extends NativeActivity {
         return names.toString();
     }
 
-    /** Whether the player allowed the Starling folder (they may have just come back from it). */
+    /** Whether the player allowed the ZenLauncher folder (they may have just come back from it). */
     public boolean fileAccessAllowed() {
         return sharedFolder(this) != null;
     }
 
     /**
-     * Android's setting that allows the Starling folder, in a task of its own: home and Starling's
+     * Android's setting that allows the ZenLauncher folder, in a task of its own: home and Starling's
      * icon bring the player back to the game, not to the setting.
      */
     public void openFileAccessSettings() {
@@ -878,7 +878,7 @@ public class StarlingActivity extends NativeActivity {
             }
         }
         // A folder the Files app can't show at all (the app's own native mods) is the game's to
-        // explain: it offers the Starling folder.
+        // explain: it offers the ZenLauncher folder.
         if (id != null || shared) {
             runOnUiThread(new Runnable() {
                 @Override

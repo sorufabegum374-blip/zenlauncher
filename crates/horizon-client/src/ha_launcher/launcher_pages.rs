@@ -390,6 +390,11 @@ pub(super) enum Action {
     SelectGradStartSwatch(u32),
     SelectGradEndSwatch(u32),
     ResetTheme,
+    CycleVideoBackground,
+    ToggleZenMusic,
+    CycleMusicTrack,
+    MusicVolumeDown,
+    MusicVolumeUp,
     // Intro & Installed / File Manager actions
     SkipIntro,
     SetInstalledSubTab(crate::ha_launcher::catalog::InstalledSubTab),
@@ -1137,6 +1142,12 @@ impl Launcher {
             return Ok(());
         }
 
+        let video = crate::ha_launcher::media::with_current_frame(|width, height, pixels| {
+            r.set_video_frame(width, height, pixels);
+        });
+        if !video {
+            r.clear_video_frame();
+        }
         let mut b = HudBatch::scratch([r.config.width, r.config.height]);
         let mut ui = Ui::mobile(&gui.atlas, &mut b, (0.0, 0.0));
         // Keep ui.w and ui.h synchronized with Launcher::ui_density(). When the soft keyboard is
@@ -1149,7 +1160,7 @@ impl Launcher {
         };
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
-        ui.draw_zen_background(0.0, 0.0, w, h, &active_th);
+        ui.draw_zen_background_live(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
         ui.zen_logo(18.0, 12.0, 28.0);
@@ -4315,18 +4326,18 @@ impl Launcher {
                 let theme_cfg = self.catalog.config.theme.clone();
                 let resolved = theme_cfg.resolve();
                 let total_h = if theme_cfg.background_mode == BackgroundMode::Gradient {
-                    690.0
+                    1028.0
                 } else {
-                    580.0
+                    918.0
                 };
                 let extra_ime = if ime_top_dp.is_some() { 200.0 } else { 0.0 };
                 let max_scroll = (total_h + extra_ime - (list_bottom - list_top)).max(0.0);
                 if let Some(ime_y) = ime_top_dp {
                     let target_row_y = match self.catalog.editing {
-                        Some("theme_accent") => Some(list_top + 320.0),
-                        Some("theme_bg" | "theme_surface") => Some(list_top + 404.0),
+                        Some("theme_accent") => Some(list_top + 658.0),
+                        Some("theme_bg" | "theme_surface") => Some(list_top + 742.0),
                         Some("theme_grad_start" | "theme_grad_mid" | "theme_grad_end") => {
-                            Some(list_top + 532.0)
+                            Some(list_top + 870.0)
                         }
                         _ => None,
                     };
@@ -4440,6 +4451,74 @@ impl Launcher {
                     self.list_targets.push((reset_r, Action::ResetTheme));
                 }
                 cy += prev_h + 14.0;
+
+                // ZenLauncher-only original media. Kept beside the live preview so the motion
+                // choice is discoverable without leaving the Theme studio.
+                let media_card_h = 58.0;
+                let media_step = 66.0;
+                let media_disabled = self.catalog.config.super_perf_mode
+                    || self.catalog.config.battery_perf_mode
+                    || self.catalog.config.disable_launcher_animations;
+                let video_str = format!("{} v", self.catalog.config.zen_video.label());
+                let music_str = format!("{} v", self.catalog.config.zen_music_track.label());
+                let volume_str = format!("{}%", self.catalog.config.zen_music_volume);
+                let video_sub = if media_disabled {
+                    "Paused by Battery Saver, Super Performance, or reduced motion"
+                } else {
+                    self.catalog.config.zen_video.subtitle()
+                };
+                let media_rows: [(&str, &str, SettingControl<'_>); 5] = [
+                    (
+                        "ZEN MOTION & MUSIC",
+                        "Original looping artwork and calm, Minecraft-inspired ambience",
+                        SettingControl::SectionHeader("ORIGINAL", Icon::Play),
+                    ),
+                    (
+                        "Motion background",
+                        video_sub,
+                        SettingControl::Button(&video_str, Action::CycleVideoBackground, false),
+                    ),
+                    (
+                        "Ambient music",
+                        "Gentle original piano, bells and pads · starts after enabling",
+                        SettingControl::Toggle(
+                            self.catalog.config.zen_music,
+                            Action::ToggleZenMusic,
+                        ),
+                    ),
+                    (
+                        "Music track",
+                        "Three seamless 32-second cues, synthesized natively in Rust",
+                        SettingControl::Button(&music_str, Action::CycleMusicTrack, false),
+                    ),
+                    (
+                        "Music volume",
+                        "Independent of game sound volumes",
+                        SettingControl::Stepper(
+                            &volume_str,
+                            Action::MusicVolumeDown,
+                            Action::MusicVolumeUp,
+                        ),
+                    ),
+                ];
+                for (title, subtitle, control) in media_rows {
+                    if cy + media_card_h >= list_top && cy <= list_bottom {
+                        draw_setting_card(
+                            ui,
+                            &mut self.targets,
+                            &mut self.list_targets,
+                            content_x,
+                            cy,
+                            content_w,
+                            media_card_h,
+                            title,
+                            subtitle,
+                            control,
+                        );
+                    }
+                    cy += media_step;
+                }
+                cy += 8.0;
 
                 // 2. Appearance Mode (Dark Mode vs Light Mode) & Background Mode (Solid vs Gradient)
                 if cy + 44.0 >= list_top && cy <= list_bottom {
@@ -6633,6 +6712,60 @@ impl Launcher {
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
             }
+            Some(Action::CycleVideoBackground) => {
+                self.catalog.config.zen_video = self.catalog.config.zen_video.next();
+                let disabled = self.catalog.config.super_perf_mode
+                    || self.catalog.config.battery_perf_mode
+                    || self.catalog.config.disable_launcher_animations;
+                crate::ha_launcher::media::configure_video(self.catalog.config.zen_video, disabled);
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = format!(
+                    "Motion background: {}. {}",
+                    self.catalog.config.zen_video.label(),
+                    if disabled {
+                        "Currently paused by a performance setting"
+                    } else {
+                        "Playing"
+                    }
+                );
+            }
+            Some(Action::ToggleZenMusic) => {
+                self.catalog.config.zen_music = !self.catalog.config.zen_music;
+                if self.catalog.config.zen_music && self.catalog.config.zen_music_volume == 0 {
+                    self.catalog.config.zen_music_volume = 45;
+                }
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = if self.catalog.config.zen_music {
+                    format!(
+                        "Ambient music on: {} (original ZenLauncher cue).",
+                        self.catalog.config.zen_music_track.label()
+                    )
+                } else {
+                    "Ambient music off.".into()
+                };
+            }
+            Some(Action::CycleMusicTrack) => {
+                self.catalog.config.zen_music_track = self.catalog.config.zen_music_track.next();
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = format!(
+                    "Music track: {}.",
+                    self.catalog.config.zen_music_track.label()
+                );
+            }
+            Some(Action::MusicVolumeDown) => {
+                self.catalog.config.zen_music_volume =
+                    self.catalog.config.zen_music_volume.saturating_sub(5);
+                self.catalog.config.save(&self.home)?;
+            }
+            Some(Action::MusicVolumeUp) => {
+                self.catalog.config.zen_music_volume = self
+                    .catalog
+                    .config
+                    .zen_music_volume
+                    .saturating_add(5)
+                    .min(100);
+                self.catalog.config.save(&self.home)?;
+            }
             Some(Action::ResetTheme) => {
                 self.catalog.config.theme =
                     crate::ha_launcher::client::ui_theme::LauncherThemeConfig::default();
@@ -6641,7 +6774,7 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = "Theme reset to Horizon default (Obsidian Violet).".into();
+                self.catalog.status = "Theme reset to ZenLauncher default (Zen Glass).".into();
             }
             Some(Action::SkipIntro) => {
                 self.anim.intro_done = true;

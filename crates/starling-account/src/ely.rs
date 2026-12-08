@@ -11,7 +11,7 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(20))
         .redirects(0)
-        .user_agent(&format!("starling/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(&format!("zenlauncher/{}", env!("CARGO_PKG_VERSION")))
         .build()
 }
 pub(super) const REFUSED: &str = "starling.account.error.ely_refused";

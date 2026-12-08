@@ -464,9 +464,11 @@ fn the_session_renews_and_saves_itself() {
 }
 
 #[test]
-fn the_app_is_starlings_and_asks_for_two_scopes() {
-    if std::env::var_os("STARLING_MSA_CLIENT_ID").is_none() {
-        assert_eq!(client_id().as_deref(), Some(CLIENT_ID));
+fn the_app_requires_an_owner_client_id_and_asks_for_two_scopes() {
+    if std::env::var_os("ZENLAUNCHER_MSA_CLIENT_ID").is_none()
+        && std::env::var_os("STARLING_MSA_CLIENT_ID").is_none()
+    {
+        assert_ne!(client_id().as_deref(), Some(CLIENT_ID));
     }
     assert_eq!(SCOPE, "XboxLive.signin offline_access");
     assert!(Endpoints::live().microsoft.contains("/consumers/"));

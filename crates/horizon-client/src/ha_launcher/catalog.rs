@@ -40,7 +40,6 @@ fn native_mods_load() -> bool {
 
 /// Temporary dev registration published as Minecraft Nintendo Switch by PrismarineJS.
 /// Account tokens and client secrets are never bundled.
-pub const MICROSOFT_CLIENT_ID: &str = "00000000441cc96b";
 
 /// Minecraft player names are at most 16 UTF-16 units; a longer name fails the
 /// integrated-server handshake with only a generic disconnect.
@@ -135,6 +134,16 @@ pub struct Config {
     pub preset_edit_mode: String,
     #[serde(default)]
     pub theme: crate::ha_launcher::client::ui_theme::LauncherThemeConfig,
+    /// ZenLauncher's original, selectable motion backgrounds.
+    #[serde(default)]
+    pub zen_video: crate::ha_launcher::media::VideoBackground,
+    /// Original ambient music; off until the player enables it.
+    #[serde(default)]
+    pub zen_music: bool,
+    #[serde(default)]
+    pub zen_music_track: crate::ha_launcher::media::MusicTrack,
+    #[serde(default = "default_music_volume")]
+    pub zen_music_volume: u8,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,6 +163,10 @@ impl OnboardingState {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_music_volume() -> u8 {
+    45
 }
 
 pub use crate::ha_launcher::client::android_gamepad::InputMode as InputHost;
@@ -241,9 +254,10 @@ impl Config {
         if cfg!(target_pointer_width = "32") && value.get("renderer").is_none() {
             config.renderer = RendererMode::VulkanCompatibility;
         }
-        // Ignore saved app registrations while this dev build uses the fixed ID.
-        config.microsoft_client_id =
-            crate::ha_launcher::account::client_id().unwrap_or_else(|| MICROSOFT_CLIENT_ID.into());
+        // App registrations are release credentials, never copied from a saved profile.
+        // Without ZenLauncher's own Azure public-client ID, Microsoft sign-in explains how to
+        // configure one; Ely.by and offline profiles remain available.
+        config.microsoft_client_id = crate::ha_launcher::account::client_id().unwrap_or_default();
         if value.get("renderer").is_none() && value["gpu_batching"].as_bool() == Some(true) {
             config.renderer = RendererMode::Vulkan;
         }
@@ -253,6 +267,10 @@ impl Config {
             .unwrap_or_default();
         config.device.migrate_missing(&value, &legacy);
         config.name = truncate_player_name(&config.name);
+        if value.get("zen_music_volume").is_none() {
+            config.zen_music_volume = default_music_volume();
+        }
+        config.zen_music_volume = config.zen_music_volume.min(100);
         config.theme.sanitize();
         crate::ha_launcher::client::ui_theme::set_active_theme(config.theme.resolve());
         crate::ha_launcher::client::ui_theme::motion::set_reduced_motion(

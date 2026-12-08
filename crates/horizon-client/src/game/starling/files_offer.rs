@@ -1,6 +1,6 @@
 // game-module-cfg: target_os = "android"
 //! Android: the offer, over the title screen, to keep the game folder in shared storage (a
-//! Starling folder any file manager opens). Android's "all files" setting does the allowing, in a
+//! ZenLauncher folder any file manager opens). Android's "all files" setting does the allowing, in a
 //! task of its own; once allowed, a restart moves the player's files (android.rs
 //! `game_folder`). Turned down, it comes back from the folder buttons (Open Pack Folder...).
 //!
@@ -52,13 +52,10 @@ pub(super) struct FilesOffer {
     buttons: Cell<[[f32; 4]; 2]>,
 }
 
-/// The restart that moves the player's files into the Starling folder (android.rs
+/// The restart that moves the player's files into the ZenLauncher folder (android.rs
 /// `game_folder`), saying so meanwhile.
 pub(super) fn restart_moving_files() {
-    crate::android::restart_app_saying(&horizon_client::lang::get_or(
-        "starling.restart.files",
-        "Moving your files into the Starling folder…",
-    ));
+    crate::android::restart_app_saying("Moving your files into the ZenLauncher folder…");
 }
 
 /// Written when the player turns the offer down (here or in the setup, game/setup.rs): it is not
@@ -71,7 +68,7 @@ pub(super) fn texts(stage: Stage) -> [&'static str; 4] {
     match stage {
         Stage::Ask => [
             "Keep your files where you can reach them",
-            "Starling can keep your worlds, packs, mods and screenshots in a Starling folder on \
+            "ZenLauncher can keep your worlds, packs, mods and screenshots in a ZenLauncher folder on \
              your phone's storage, which any file manager (and a computer over USB) opens. \
              Android will ask you to allow access to files for that.",
             "Set up",
@@ -79,13 +76,13 @@ pub(super) fn texts(stage: Stage) -> [&'static str; 4] {
         ],
         Stage::Waiting => [
             "Allow access to files",
-            "Turn on the switch for Starling in the screen that opened, then come back here.",
+            "Turn on the switch for ZenLauncher in the screen that opened, then come back here.",
             "Open it again",
             "Not now",
         ],
         Stage::Restart => [
             "All set",
-            "Restart Starling to move your worlds, packs and settings into the Starling folder. \
+            "Restart ZenLauncher to move your worlds, packs and settings into the ZenLauncher folder. \
              It copies them first: nothing is lost.",
             "Restart now",
             "Later",
@@ -98,7 +95,7 @@ fn card_texts(card: Card) -> [&'static str; 4] {
         Card::Folder(stage) => texts(stage),
         Card::Horizon(false) => [
             "Coming from Horizon Android?",
-            "Horizon Android is part of Starling now: bring your worlds and resource packs over. \
+            "Horizon Android and ZenLauncher are compatible ports: bring your worlds and resource packs over. \
              Close Horizon Android first, then, in the folder that opens, tap Use this folder and \
              Allow. They are copied: Horizon Android keeps its own.",
             "Bring them over",

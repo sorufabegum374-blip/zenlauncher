@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use wgpu::util::DeviceExt as _;
 
-use super::{Opened, panorama, upload};
+use super::{Opened, panorama, upload, video_plane::VideoPlane};
 use crate::Result;
 use crate::hud::{HudBatch, HudRenderer};
 use winit::window::Window;
@@ -38,6 +38,8 @@ pub struct BootRenderer {
     hud: HudRenderer,
     uploads: upload::Uploads,
     panorama: panorama::Panorama,
+    /// ZenLauncher's optional motion background, created on its first frame.
+    video: Option<VideoPlane>,
     depth: wgpu::TextureView,
     /// Kept so the atlas and glint views stay alive for the HUD's bind group.
     textures: [wgpu::Texture; 3],
@@ -155,6 +157,7 @@ impl BootRenderer {
             hud,
             uploads,
             panorama,
+            video: None,
             depth,
             textures,
             detached: false,
@@ -216,6 +219,22 @@ impl BootRenderer {
         self.panorama = panorama;
         self.textures = textures;
         Ok(())
+    }
+
+    /// Upload one original ZenLauncher motion-background frame.
+    pub fn set_video_frame(&mut self, width: u32, height: u32, pixels: &[u8]) {
+        if width == 0 || height == 0 || pixels.is_empty() {
+            return;
+        }
+        let video = self
+            .video
+            .get_or_insert_with(|| VideoPlane::new(&self.device, self.config.format));
+        video.set_frame(&self.device, &self.queue, width, height, pixels);
+    }
+
+    /// Return to the ordinary theme/poster background.
+    pub fn clear_video_frame(&mut self) {
+        self.video = None;
     }
 
     /// The window the loading screen lays itself out for.
@@ -323,6 +342,13 @@ impl BootRenderer {
                 }),
                 ..Default::default()
             });
+            if let Some(video) = &self.video {
+                video.draw(
+                    &mut pass,
+                    &self.queue,
+                    [self.config.width, self.config.height],
+                );
+            }
             if show_panorama {
                 self.panorama.draw(&mut pass);
             }

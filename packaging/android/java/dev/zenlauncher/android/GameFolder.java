@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package dev.zenlauncher.android;
 
 import java.io.File;
 import java.io.FileNotFoundException;

@@ -526,10 +526,7 @@ pub fn hide_keyboard() {
 /// Start the game again in a new process (the game folder is chosen at start). A restart the game
 /// asks for comes back to the game, not to the launcher (ha_launcher).
 pub fn restart_app() {
-    restart_app_saying(&horizon_client::lang::get_or(
-        "starling.restart.again",
-        "Starting Starling again…",
-    ));
+    restart_app_saying("Starting ZenLauncher again…");
 }
 
 /// `restart_app`, with what the restart screen says meanwhile: why the game starts again.

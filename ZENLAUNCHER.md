@@ -87,15 +87,48 @@ Validation completed in this workspace:
 - The video WGSL shader parses and validates with the workspace's Naga version.
 - An isolated media-module type-check using matching native audio/resource API signatures passes.
 
-A full Rust/Android library compile and successful APK have **not** yet been confirmed. The 2 GB sandbox has repeatedly hit memory/filesystem pressure while compiling the large upstream `horizon-world` dependency; this is a build-environment limit, not a reported Rust diagnostic.
+A full Rust/Android library compile and successful APK have **not** yet been confirmed in the ~2 GB sandbox this branch was developed in: the large upstream `horizon-world` / `horizon-mod-vocab` crates stall indefinitely on page-in with only ~2 GB of RAM, so the native step could not finish there. This is a build-environment limit, not a reported Rust diagnostic, and it does not indicate a defect in the fork's source. Build the APK on a machine with more RAM (8 GB+ recommended, 16 GB comfortable) or a CI runner. Nothing about the fork is sandbox-specific.
+
+### Local / CI build handoff
+
+Prerequisites (exactly the pinned versions the build script checks for):
+
+- Rust **1.95.0** with the `rust-src` component and the `aarch64-linux-android` target (`rustup target add aarch64-linux-android`), plus **cargo-ndk** (`cargo install cargo-ndk`).
+- **JDK 25** on `PATH` (or `JAVA_HOME` set) — `javac`, `keytool` and the Android `apksigner`/`zipalign` from build-tools are invoked with it.
+- **Android SDK** with `platforms;android-36`, `build-tools;35.0.0` and **NDK 28.2.13676358** under `ndk/`. Point `ANDROID_HOME` at the SDK (or `ANDROID_SDK_ROOT`); `ANDROID_NDK_HOME` may override the NDK location.
+- `python3` for `packaging/android/build_apk.py`.
+- ~15 GB free disk and, on Linux, `sed`, `readelf`/`llvm-nm` (shipped with the NDK).
 
 ```bash
-# Local development install, signed with the generated debug key.
+cd <your-clone-of-zenlauncher>
+git checkout zenlauncher
+
+# Release build (installs beside nothing; this is the shippable artifact).
 ZENLAUNCHER_MSA_CLIENT_ID="<your-azure-public-client-id>" \
-  python3 packaging/android/build_apk.py --dev --profile dev --zip
+  python3 packaging/android/build_apk.py --profile release --zip
+
+# Side-by-side debug variant for device testing (dev.zenlauncher.android.dev).
+python3 packaging/android/build_apk.py --dev --profile dev --zip
+
+# Iteration profile used upstream (needs RAM for optimized codegen of the whole engine).
+python3 packaging/android/build_apk.py --dev --profile quick --zip
 ```
 
-Use `--profile quick` or `--profile release` on a machine with enough RAM. The `quick` profile is upstream's iteration profile; `dev` is the low-memory fallback used in this sandbox. Output is written under `target/android/`.
+Outputs are written to `target/android/` (`zenlauncher-<variant->0.1.0-arm64-v8a.apk` and, with `--zip`, a `.apk.zip`). Add `--install` to `adb install -r` the result. The release `libhorizon_android.so` is stripped for the APK; an unstripped `libhorizon_android-symbols.so` is kept beside it for reading crash frames and is never packaged.
+
+For a machine with 4 GB of RAM or less, single-thread the build and use the included low-memory rustc wrapper:
+
+```bash
+chmod +x tools/zenlauncher-rustc-lowmem.sh
+export ANDROID_HOME=/path/to/android-sdk
+export RUSTC_WORKSPACE_WRAPPER="$PWD/tools/zenlauncher-rustc-lowmem.sh"
+export MALLOC_ARENA_MAX=1 CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+python3 packaging/android/build_apk.py --dev --profile dev --zip
+```
+
+`--profile dev` is the low-memory fallback (no optimization, debug assertions, minimal debug info); prefer `quick` or `release` on adequately sized machines. If `horizon-mod-vocab` or `horizon-world` stall for hours with no compiler diagnostics, that is the sandbox/host being out of memory or paging from slow storage — give the build more RAM (or a local SSD checkout) rather than changing flags.
+
+The APK size is set by the final build (it is **not** 2 GB — 2 GB was only the sandbox's RAM). Expect a normal game-engine APK, dominated by the native library; the packaged `base.apk` with no native library (resources and dex only) was validated in-workspace, along with aapt2 badging (`dev.zenlauncher.android.dev`, `ZenLauncher Dev`, icon, SDK 26/35), static JNI symbol matching against `dev.zenlauncher.android.*`, and `compile_java`. The native library compile and on-device run are the steps to validate on your hardware.
 
 Microsoft sign-in requires ZenLauncher's own Azure public-client application approved for `XboxLive.signin offline_access`. Without `ZENLAUNCHER_MSA_CLIENT_ID`, the APK intentionally leaves Microsoft sign-in unconfigured; Ely.by and offline profiles remain available. Never embed a client secret in the APK.
 

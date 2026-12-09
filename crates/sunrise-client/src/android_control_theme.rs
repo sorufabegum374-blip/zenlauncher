@@ -16,7 +16,7 @@ use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 
-/// Zenox Launcher's accent family: violet on a near-black page, the icon's own colour. Sunrise's violet stays untouched in
+/// FURUES Launcher's accent family: violet on a near-black page, the icon's own colour. Sunrise's violet stays untouched in
 /// `sunrise-theme` (the game's own menus keep it); only the launcher's overlay look is set here.
 const ZEN_ACCENT: u32 = 0x9320f8;
 const ZEN_ACCENT_HI: u32 = 0xc08bff;
@@ -28,7 +28,7 @@ const ZEN_RULE: u32 = 0x1a1e29;
 /// On the accent's face: white reads 5.4:1 on the violet, near-black only 3.9:1.
 const ZEN_ON_ACCENT: u32 = 0xfdfbff;
 
-/// Give the launcher Zenox Launcher's look: the colours, type scale and plates of every page it
+/// Give the launcher FURUES Launcher's look: the colours, type scale and plates of every page it
 /// draws, installed into the engine's `menu_style` extension points (`docs/design-system.md`).
 /// Lives here, beside the widgets it styles, because this file is compiled by the launcher crate
 /// *and* by `sunrise-client-lib`, so it can be shared with the launcher's own entry point.
@@ -1280,16 +1280,11 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// Liquid glass, done the way a phone can afford it: the plate is drawn as
-    /// three stacked layers instead of a blurred copy of the screen behind it.
-    ///
-    /// Read from Cryogenic's liquid glass (Kotlin/AGSL) as a brief, re-written
-    /// here for this renderer: that one refracts a recorded backdrop through an
-    /// SDF lens in a runtime shader, which needs a render target and a shader
-    /// pass. This draws: a tinted body, a lighter top-half sheen, and a rim that
-    /// is bright where light would hit (top and left) and dim at the foot. On a
-    /// phone that is already holding 391 MiB free, the difference in the hand is
-    /// small and the difference in frame time is not.
+    /// FURUES' original liquid-glass plate: three inexpensive layers instead
+    /// of a blurred copy of the screen behind it. A tinted body, a lighter
+    /// upper sheen and a directional rim suggest depth without a render-target
+    /// blur or an extra shader pass. That keeps the UI's glass treatment usable
+    /// on low-memory phones as well as newer devices.
     ///
     /// `strength` 0..1 scales the sheen and the rim together, so one slider can
     /// turn the effect down on a slow device.
@@ -1379,13 +1374,31 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Draw the stylized two-tone Sunrise `H` mark at `(x, y)` in `size x size` dp.
+    /// Draw FURUES' compact three-bar mark in `(x, y)` at `size x size` dp.
     pub fn sunrise_logo(&mut self, x: f32, y: f32, size: f32) {
         let theme = active_theme();
-        let primary = theme.accent;
-        let shadow = color::with_alpha(theme.surface_selected, 0.92);
-        self.icon(Icon::SunriseLogo, x, y + 0.5, size, shadow);
-        self.icon(Icon::SunriseLogo, x, y, size, primary);
+        let stem = (size * 0.17).max(2.5);
+        let left = x + size * 0.18;
+        let top = y + size * 0.12;
+        let height = size * 0.76;
+        let bar = (size * 0.16).max(2.5);
+        let radius = stem * 0.48;
+        let shadow = color::with_alpha(theme.surface_selected, 0.48);
+        let accent = theme.accent;
+
+        // A clear F monogram, drawn from three rounded glass strokes.
+        self.rounded(left + 1.0, top + 1.0, stem, height, radius, shadow);
+        self.rounded(left, top, stem, height, radius, accent);
+        self.rounded(left + stem * 0.38, top, size * 0.62, bar, radius, accent);
+        self.rounded(left + stem * 0.38, top + height * 0.43, size * 0.46, bar, radius, accent);
+        self.rounded(
+            left + stem * 0.52,
+            top + 1.0,
+            size * 0.34,
+            (bar * 0.20).max(1.0),
+            radius,
+            color::with_alpha(0xffffff, 0.32),
+        );
     }
 
     pub fn m3_switch(&mut self, x: f32, y: f32, on: bool) {
@@ -2114,16 +2127,10 @@ impl<'a> Ui<'a> {
         }
     }
 
-    // ---- the launcher's components & animated Sunrise intro ----
+    // ---- the launcher's components & FURUES opening intro ----
 
-    /// Draws the procedural crisp vector Sunrise `H` mark centered at `(cx, cy)` in `size x size` dp:
-    /// left pillar sliding up, right pillar sliding down, and tilted sunrise bridge sweeping across
-    /// with a subtle accent glow ring.
-    /// Zenox Launcher's mark, drawn in three strokes that land in order: the top bar, the diagonal
-    /// (swept with dots, so it reads as a pen stroke), then the bottom bar, inside a ring that
-    /// opens out of nothing. The same geometry as the app icon
-    /// (`packaging/icons/hicolor/128x128/apps/zenlauncher.png`), so the icon and the splash match.
-    pub fn draw_animated_zen_mark(
+    /// Reveal FURUES' original three-stroke monogram with a short, low-cost motion.
+    pub fn draw_animated_furues_mark(
         &mut self,
         cx: f32,
         cy: f32,
@@ -2135,191 +2142,102 @@ impl<'a> Ui<'a> {
         if a <= 0.01 || size <= 4.0 {
             return;
         }
-        let theme = active_theme();
-
-        // The ring: fades in and breathes, a little larger than the mark.
-        let ring_t = motion::ease_out_cubic((elapsed / 0.55).clamp(0.0, 1.0));
-        let ring_r = size * (0.52 + 0.06 * ring_t);
-        self.stroke_rounded(
-            cx - ring_r,
-            cy - ring_r,
-            ring_r * 2.0,
-            ring_r * 2.0,
-            ring_r * 0.5,
-            2.0,
-            color::with_alpha(theme.accent, 0.55 * ring_t * a),
-        );
-        // Its halo, so the mark sits in light rather than on a flat page.
+        let bar_h = (size * 0.13).max(4.5);
+        let stem_w = bar_h;
+        let stem_x = cx - size * 0.28;
+        let top = cy - size * 0.34;
+        let stem_height = size * 0.68;
+        let white = color::with_alpha(0xffffff, a);
+        let stem_t = motion::ease_out_cubic((elapsed / 0.30).clamp(0.0, 1.0));
+        let stem_h = stem_height * stem_t;
         self.rounded(
-            cx - ring_r * 0.92,
-            cy - ring_r * 0.92,
-            ring_r * 1.84,
-            ring_r * 1.84,
-            ring_r * 0.46,
-            color::with_alpha(theme.accent, 0.06 * ring_t * a),
+            stem_x,
+            top + stem_height - stem_h,
+            stem_w,
+            stem_h,
+            bar_h * 0.36,
+            white,
         );
 
-        // The Z: three strokes, each landing after the last.
-        let bar_w = size * 0.56;
-        let bar_h = (size * 0.115).max(4.0);
-        let sk = bar_h * 0.5;
-        let top_t = motion::ease_out_quint((elapsed / 0.38).clamp(0.0, 1.0));
-        let diag_t = motion::ease_out_quint(((elapsed - 0.14).max(0.0) / 0.46).clamp(0.0, 1.0));
-        let bot_t = motion::ease_out_quint(((elapsed - 0.34).max(0.0) / 0.38).clamp(0.0, 1.0));
-
-        let top_y = cy - size * 0.235;
-        let bot_y = cy + size * 0.235 - bar_h;
-
-        // The top bar grows from the centre out, drawn as the row of dots it is made of, so the
-        // growth is smooth at any width.
-        let dot = (bar_h * 0.62).max(2.5);
-        if top_t > 0.02 {
-            let grown = bar_w * top_t;
-            let steps = ((grown / (dot * 0.72)).ceil() as usize).max(1);
-            for i in 0..steps {
-                let f = (i as f32 + 0.5) / steps as f32;
-                let x = cx - grown * 0.5 + grown * f;
-                self.rounded(
-                    x - dot * 0.5,
-                    top_y,
-                    dot,
-                    bar_h,
-                    dot * 0.3,
-                    color::with_alpha(theme.accent, 0.95 * a),
-                );
-            }
+        let top_t = motion::ease_out_cubic(((elapsed - 0.08).max(0.0) / 0.34).clamp(0.0, 1.0));
+        let mid_t = motion::ease_out_cubic(((elapsed - 0.20).max(0.0) / 0.30).clamp(0.0, 1.0));
+        if top_t > 0.01 {
+            self.rounded(
+                stem_x + stem_w * 0.40,
+                top,
+                size * 0.56 * top_t,
+                bar_h,
+                bar_h * 0.36,
+                white,
+            );
         }
-        // The diagonal, swept corner to corner.
-        if diag_t > 0.02 {
-            let x0 = cx + bar_w * 0.5 - sk;
-            let y0 = top_y + bar_h - bar_h * 0.5;
-            let x1 = cx - bar_w * 0.5 + sk;
-            let y1 = bot_y + bar_h * 0.5;
-            let steps = 13usize;
-            let active = ((steps as f32 * diag_t).ceil() as usize).clamp(1, steps);
-            for i in 0..active {
-                let f = i as f32 / (steps - 1) as f32;
-                let x = x0 + (x1 - x0) * f;
-                let y = y0 + (y1 - y0) * f;
-                self.rounded(
-                    x - dot * 0.5,
-                    y - dot * 0.5,
-                    dot,
-                    dot,
-                    dot * 0.35,
-                    color::with_alpha(theme.accent, 0.95 * a),
-                );
-            }
-        }
-        if bot_t > 0.02 {
-            let grown = bar_w * bot_t;
-            let steps = ((grown / (dot * 0.72)).ceil() as usize).max(1);
-            for i in 0..steps {
-                let f = (i as f32 + 0.5) / steps as f32;
-                let x = cx - grown * 0.5 + grown * f;
-                self.rounded(
-                    x - dot * 0.5,
-                    bot_y,
-                    dot,
-                    bar_h,
-                    dot * 0.3,
-                    color::with_alpha(ZEN_ACCENT_HI, 0.95 * a),
-                );
-            }
+        if mid_t > 0.01 {
+            self.rounded(
+                stem_x + stem_w * 0.40,
+                cy - bar_h * 0.5,
+                size * 0.40 * mid_t,
+                bar_h,
+                bar_h * 0.36,
+                white,
+            );
         }
     }
 
-    pub fn draw_sunrise_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
-        let real_prog = loading_progress.clamp(0.0, 1.0);
-        let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
-            1.0 - motion::ease_out_cubic(((elapsed - 1.15) / 0.40).clamp(0.0, 1.0))
+    pub fn draw_furues_intro(&mut self, elapsed: f32, _loading_progress: f32, _status_text: &str) {
+        // A brief, original red splash: the Mojang-era visual cue, but FURUES' own mark and name.
+        // No game log is painted here, and this decoration never extends the launcher's wait.
+        let dissolve = if elapsed > 1.02 {
+            1.0 - motion::ease_out_cubic(((elapsed - 1.02) / 0.34).clamp(0.0, 1.0))
         } else {
             1.0
         };
         if dissolve <= 0.01 {
             return;
         }
-        let theme = active_theme();
         let (w, h) = (self.w, self.h);
-        self.fill(
-            0.0,
-            0.0,
-            w,
-            h,
-            color::with_alpha(theme.bg_solid, 0.97 * dissolve),
-        );
+        let red = color::hex(0xb52b38, 255);
+        self.fill(0.0, 0.0, w, h, color::with_alpha(red, dissolve));
 
+        // A restrained translucent halo keeps the block mark crisp on small phone screens.
         let cx = w * 0.5;
-        let cy = (h * 0.37).clamp(110.0, h - 150.0);
-        let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_zen_mark(cx, cy, mark_size, elapsed, dissolve);
+        let cy = (h * 0.37).clamp(105.0, h - 150.0);
+        let mark_size = (h * 0.18).clamp(58.0, 78.0);
+        let halo_t = motion::ease_out_cubic((elapsed / 0.42).clamp(0.0, 1.0));
+        self.stroke_rounded(
+            cx - mark_size * 0.56,
+            cy - mark_size * 0.56,
+            mark_size * 1.12,
+            mark_size * 1.12,
+            mark_size * 0.34,
+            1.5,
+            color::with_alpha(0xffffff, 0.20 * halo_t * dissolve),
+        );
+        self.draw_animated_furues_mark(cx, cy, mark_size, elapsed, dissolve);
 
         let title_t =
             motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
         if title_t > 0.02 {
-            let slide = (1.0 - title_t) * 8.0;
-            let title_y = cy + mark_size * 0.68 + slide;
+            let title_y = cy + mark_size * 0.68 + (1.0 - title_t) * 7.0;
             self.text_centered(
                 Face::SemiBold,
-                24.0,
+                27.0,
                 cx,
                 title_y,
-                color::with_alpha(theme.text_primary, title_t),
-                "ZENOX LAUNCHER",
+                color::with_alpha(0xffffff, title_t),
+                "FURUES",
             );
-            let sub_y = title_y + 32.0;
             self.text_centered(
                 Face::Medium,
-                11.5,
+                10.5,
                 cx,
-                sub_y,
-                color::with_alpha(theme.text_muted, title_t * 0.9),
-                "FAST  •  LIGHT  •  YOURS",
-            );
-
-            // Real initialization progress indicator
-            let bar_w = (w * 0.34).clamp(180.0, 260.0);
-            let bar_h = 6.0;
-            let bar_x = cx - bar_w * 0.5;
-            let bar_y = sub_y + 28.0;
-            self.rounded(
-                bar_x,
-                bar_y,
-                bar_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.surface_bright, title_t),
-            );
-            let fill_w = (bar_w * real_prog.max(0.05)).clamp(bar_h, bar_w);
-            self.rounded(
-                bar_x,
-                bar_y,
-                fill_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.accent, title_t),
-            );
-
-            let msg = if status_text.trim().is_empty() {
-                if real_prog >= 0.999 {
-                    "Ready • Tap anywhere to continue".to_owned()
-                } else {
-                    format!("Initializing workspace... {:.0}%", real_prog * 100.0)
-                }
-            } else {
-                format!("{status_text} ({:.0}%)", real_prog * 100.0)
-            };
-            let fitted_msg = self.fit_text(Face::Regular, 11.0, &msg, (w - 48.0).max(120.0));
-            self.text_centered(
-                Face::Regular,
-                11.0,
-                cx,
-                bar_y + 12.0,
-                color::with_alpha(theme.text_muted, title_t * 0.88),
-                &fitted_msg,
+                title_y + 34.0,
+                color::with_alpha(0xffe9e7, title_t * 0.82),
+                "GAME LAUNCHER",
             );
         }
     }
+
+
 }
 
 // ---- the boot screen ----
@@ -2347,7 +2265,7 @@ pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
     draw_boot_log(atlas, batch, logs);
 }
 
-/// The wordmark with its tagline, crisp vector H mark, and progress bar, centred.
+/// The FURUES wordmark, F monogram and progress bar, centred.
 fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
     let size = (ui.w / 16.0).clamp(DISPLAY, 96.0);
@@ -2356,41 +2274,35 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let top = (ui.h - block) / 2.0;
     let cx = ui.w / 2.0;
 
-    // Crisp vector H mark centered symmetrically above the wordmark
+    // FURUES' rounded three-bar F mark, centered above the wordmark.
     let mark_s = (size * 0.62).clamp(28.0, 52.0);
     let mark_cy = (top - mark_s * 0.72).max(mark_s * 0.6);
-    let bar_w = (mark_s * 0.14).max(3.0);
-    let bar_h = (mark_s * 0.56).max(10.0);
-    let off_x = mark_s * 0.18;
+    let stem_w = (mark_s * 0.16).max(4.0);
+    let mark_h = mark_s * 0.72;
+    let mark_top = mark_cy - mark_h * 0.5;
+    let mark_left = cx - mark_s * 0.32;
+    let bar_h = (mark_s * 0.15).max(4.0);
     let accent = active_theme().accent;
+    ui.rounded(mark_left, mark_top, stem_w, mark_h, stem_w * 0.45, BOOT_TEXT);
+    ui.rounded(mark_left, mark_top, mark_s * 0.68, bar_h, bar_h * 0.45, BOOT_TEXT);
     ui.rounded(
-        cx - off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
+        mark_left,
+        mark_top + mark_h * 0.43,
+        mark_s * 0.50,
         bar_h,
-        bar_w * 0.5,
-        BOOT_TEXT,
-    );
-    ui.rounded(
-        cx + off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
-        bar_h,
-        bar_w * 0.5,
+        bar_h * 0.45,
         accent,
     );
     ui.rounded(
-        cx - off_x,
-        mark_cy - bar_w * 0.45,
-        off_x * 2.0,
-        bar_w * 0.9,
-        bar_w * 0.45,
-        accent,
+        mark_left + stem_w * 0.35,
+        mark_top + 1.0,
+        mark_s * 0.28,
+        (bar_h * 0.18).max(1.0),
+        bar_h * 0.08,
+        color::with_alpha(0xffffff, 0.42),
     );
 
-    // Zenox Launcher's own names, as the launcher's icon and title are: the boot screen is the
-    // first thing a player sees and it was still announcing the engine and another game.
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Zenox Launcher");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "FURUES");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,
@@ -2398,7 +2310,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         cx,
         sub_y,
         BOOT_LOG,
-        "Fast  ·  Light  ·  Yours",
+        "LIQUID GLASS  ·  GAME LAUNCHER",
     );
 
     // Symmetrical centered startup progress bar below the tagline
@@ -2416,7 +2328,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     ui.rounded(cx - pulse_w * 0.5, prog_y, pulse_w, 4.0, 2.0, accent);
 
     // What Mojang asks of a launcher that is not theirs ("Minecraft is not affiliated with
-    // Zenox Launcher"), at the size of the log under it: this is the first screen a player sees,
+    // FURUES Launcher"), at the size of the log under it: this is the first screen a player sees,
     // and the game plays the player's own copy of Minecraft's files, so it says so there.
     let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.";
     let notice_size = small * 0.78;
@@ -2543,7 +2455,7 @@ impl ThemePreset {
 
     pub fn subtitle(self) -> &'static str {
         match self {
-            Self::ObsidianViolet => "Signature Sunrise dark violet",
+            Self::ObsidianViolet => "FURUES signature violet glass",
             Self::CyberCyan => "Deep slate with electric cyan",
             Self::EmeraldForest => "Woodland moss with emerald mint",
             Self::CrimsonEmber => "Obsidian ruby with warm coral",
@@ -2560,7 +2472,7 @@ impl ThemePreset {
             Self::ObsidianViolet => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
             ),
-            // Zenox Launcher's own: the icon's violet on its near-black plate. A player's saved hex
+            // FURUES Launcher's own: the icon's violet on its near-black plate. A player's saved hex
             // values still win once they change anything (`sanitize` and the pickers write them).
             Self::Custom => (
                 0x07030C, 0x150A22, 0x9320F8, 0x150A26, 0x0B0514, 0x04020A, false,
@@ -2710,7 +2622,7 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            // Zenox Launcher's own defaults: the icon's violet on the near-black its plate is.
+            // FURUES Launcher's own defaults: the icon's violet on the near-black its plate is.
             preset: ThemePreset::Custom,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Solid,

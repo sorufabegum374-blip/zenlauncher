@@ -733,20 +733,13 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // Zenox Launcher's name on its own app (Android) over its own engine, whose
-    // name goes where Sunrise's "Rust based minecraft client" stood: the
-    // engine is ours, modified and credited, so it carries our name and the
-    // engine's, never the base project's.
-    let (name, tagline) = if cfg!(target_os = "android") {
-        ("Zenox Launcher", "Fast  ·  Light  ·  Yours")
-    } else {
-        ("FURUES", "Zenox Launcher's Rust engine")
-    };
+    // One FURUES wordmark across Android and desktop; third-party notices live in About > Licences.
+    let (name, tagline) = ("FURUES", "LIQUID GLASS  ·  GAME LAUNCHER");
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(Face::Mono, small, ui.w / 2.0, sub_y, BOOT_LOG, tagline);
     // A phone's first screen: the words Mojang asks of a launcher that is not theirs, as
-    // "Minecraft is not affiliated with Zenox Launcher". Wrapped to the screen's width.
+    // "Minecraft is not affiliated with FURUES Launcher". Wrapped to the screen's width.
     #[cfg(target_os = "android")]
     {
         let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG \

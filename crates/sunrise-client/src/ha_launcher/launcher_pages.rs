@@ -103,7 +103,7 @@ pub struct AnimState {
     pub intro_start: Option<std::time::Instant>,
     pub intro_elapsed: f32,
     pub intro_done: bool,
-    /// Zenox Launcher: the launcher's first frames were slow (a busy phone), so the intro is
+    /// FURUES Launcher: the launcher's first frames were slow (a busy phone), so the intro is
     /// shorter than on a phone that settled at once.
     pub slow_start: bool,
 }
@@ -132,7 +132,7 @@ impl Default for AnimState {
     }
 }
 
-/// Zenox Launcher: the intro's length on a phone whose first frames settled at once, and on one
+/// FURUES Launcher: the intro's length on a phone whose first frames settled at once, and on one
 /// that was still busy. Both end with the same dissolve; only the hold is shorter.
 const INTRO_FAST: f32 = 1.35;
 const INTRO_SLOW: f32 = 0.55;
@@ -151,7 +151,7 @@ impl AnimState {
         self.intro_elapsed = now.duration_since(intro_t0).as_secs_f32();
         let frame_dt = now.duration_since(self.last_tick).as_secs_f32();
         let raw_dt = frame_dt.clamp(0.001, 0.08);
-        // Zenox Launcher: a launch frame that took longer than a fast phone's is the signal that
+        // FURUES Launcher: a launch frame that took longer than a fast phone's is the signal that
         // this one is busy, and that the intro should not hold the Play page back.
         if !self.intro_done && frame_dt > 0.09 {
             self.slow_start = true;
@@ -357,9 +357,9 @@ pub(super) enum Action {
     OpenReportsFolder,
     // Experimental settings actions
     ToggleSuperPerf,
-    /// Zenox Launcher's Ultra: the fastest preset, and the one that shows the frame rate.
+    /// FURUES Launcher's Ultra: the fastest preset, and the one that shows the frame rate.
     ToggleUltra,
-    /// Zenox Launcher Blast Edition: Ultra plus the far-terrain and culling keys.
+    /// FURUES Launcher Blast Edition: Ultra plus the far-terrain and culling keys.
     ToggleBlast,
     ToggleBatteryPerf,
     ToggleMaxFpsMode,
@@ -490,7 +490,7 @@ pub(super) fn button_rounded(
     } else {
         15.0
     };
-    // A label ending in " v" opens a list (Zenox Launcher's convention): the "v" is drawn as a
+    // A label ending in " v" opens a list (FURUES Launcher's convention): the "v" is drawn as a
     // chevron at the right, not as a letter after the text.
     let dropdown = label.strip_suffix(" v");
     let label = dropdown.unwrap_or(label);
@@ -1208,7 +1208,7 @@ impl Launcher {
                 key,
                 crate::ha_launcher::backdrop::W,
                 crate::ha_launcher::backdrop::H,
-                &pixels,
+                pixels,
                 0.0,
                 0.0,
                 w,
@@ -1226,7 +1226,7 @@ impl Launcher {
         }
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        // Zenox Launcher: the brand leads, so it sits on its own cut plate — the
+        // FURUES Launcher: the brand leads, so it sits on its own cut plate — the
         // launcher's shape (ui_theme::Ui::bevel) — rather than on the bare page.
         plate_raised(&mut ui, 10.0, 5.0, 34.0, 40.0);
         ui.sunrise_logo(18.0, 12.0, 28.0);
@@ -1271,8 +1271,8 @@ impl Launcher {
         // The full name, measured before it is drawn: the plate is cut to the
         // word, so a phone that is narrower gets a smaller word, never a
         // shortened one.
-        let name_size = ui.fit_size(Face::SemiBold, 16.0, "Zenox Launcher", brand_w - 30.0, 12.0);
-        let name_w = ui.text_advance(Face::SemiBold, name_size, "Zenox Launcher");
+        let name_size = ui.fit_size(Face::SemiBold, 16.0, "FURUES", brand_w - 30.0, 12.0);
+        let name_w = ui.text_advance(Face::SemiBold, name_size, "FURUES");
         plate(&mut ui, 48.0, 4.0, name_w + 16.0, 42.0);
         ui.text(
             Face::SemiBold,
@@ -1280,7 +1280,7 @@ impl Launcher {
             54.0,
             10.0,
             my3_text(),
-            "Zenox Launcher",
+            "FURUES",
         );
         // The edition, in the accent, on the line under the name: the name alone
         // does not say which build this is, and the version beside it is the
@@ -1574,7 +1574,7 @@ impl Launcher {
                         "Everything is ready to play.".to_owned(),
                     )
                 };
-                // Zenox Launcher: last run's own numbers, where the player looks before pressing
+                // FURUES Launcher: last run's own numbers, where the player looks before pressing
                 // Play. The file is the game's (`telemetry.rs`); an empty one means "not yet".
                 let measured = {
                     let dir = self.catalog.config.game_home(&self.home);
@@ -1631,7 +1631,7 @@ impl Launcher {
                     );
                 }
 
-                // Zenox Launcher: the two switches a phone owner reaches for most, one tap away on
+                // FURUES Launcher: the two switches a phone owner reaches for most, one tap away on
                 // the page they open to play. The same actions the Performance page runs, so a
                 // pill lit here and a mode set there can never disagree.
                 let mut pill_x = content_x + 2.0;
@@ -1812,7 +1812,7 @@ impl Launcher {
                         [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
-                            "Starting Zenox Launcher…"
+                            "Starting FURUES Launcher…"
                         } else {
                             "Opening setup…"
                         },
@@ -1827,7 +1827,7 @@ impl Launcher {
                         } else if installed {
                             "Play Minecraft 26.3"
                         } else {
-                            "Set up Zenox Launcher"
+                            "Set up FURUES Launcher"
                         },
                         Action::Play,
                         true,
@@ -1871,7 +1871,7 @@ impl Launcher {
                     "Resource Packs"
                 },
             );
-            // Zenox Launcher: Mods gets the same two-source switch shader packs have. Starling's
+            // FURUES Launcher: Mods gets the same two-source switch shader packs have. Starling's
             // Mods page listed its own registry alone, which is why a player saw about a hundred
             // mods and no way to reach the thousands on Modrinth; the switch, its config field
             // and its action were all already here, only the row that draws them was gated.
@@ -2381,7 +2381,7 @@ impl Launcher {
                 x + 22.0,
                 y + 21.0,
                 my3_text(),
-                "Set up Zenox Launcher",
+                "Set up FURUES Launcher",
             );
             ui.text(
                 Face::Regular,
@@ -2451,7 +2451,7 @@ impl Launcher {
                 x + 22.0,
                 y + 24.0,
                 my3_text(),
-                "Exit Zenox Launcher?",
+                "Exit FURUES Launcher?",
             );
             let bw = (width - 52.0) * 0.5;
             button(
@@ -2521,7 +2521,7 @@ impl Launcher {
         }
         crate::ha_launcher::documents::draw_ui(&mut ui);
         if !self.anim.intro_done {
-            // Zenox Launcher: the intro is a decoration, not a wait. It plays while the launcher's
+            // FURUES Launcher: the intro is a decoration, not a wait. It plays while the launcher's
             // first frames settle, and it leaves early when the phone is busy: a shorter intro
             // never delays the Play page, a longer one always does.
             let intro_len = if self.anim.slow_start {
@@ -2532,7 +2532,7 @@ impl Launcher {
             if self.anim.intro_elapsed >= intro_len {
                 self.anim.intro_done = true;
             } else {
-                ui.draw_sunrise_intro(self.anim.intro_elapsed, 1.0, "");
+                ui.draw_furues_intro(self.anim.intro_elapsed, 1.0, "");
                 self.targets.clear();
                 self.list_targets.clear();
                 self.targets.push(([0.0, 0.0, w, h], Action::SkipIntro));
@@ -4189,7 +4189,7 @@ impl Launcher {
                 (
                     Icon::SunriseLogo,
                     "About & Credits",
-                    "Who made Zenox Launcher, its FURUES engine and the licences they carry",
+                    "Who made FURUES Launcher, its FURUES engine and the licences they carry",
                     Action::SettingsCat(SettingsCategory::About),
                 ),
             ];
@@ -4916,7 +4916,7 @@ impl Launcher {
                                         key,
                                         crate::ha_launcher::backdrop::W,
                                         crate::ha_launcher::backdrop::H,
-                                        &pixels,
+                                        pixels,
                                         rx + 8.0,
                                         cy + 8.0,
                                         b_w - 16.0,
@@ -5773,7 +5773,7 @@ impl Launcher {
                         SettingControl::SectionHeader(active_mode_badge, Icon::Flask),
                     ),
                     (
-                        "Ultra Mode (Zenox)",
+                        "Ultra Mode (FURUES)",
                         "Fast preset, 8-section view, no blur/clouds/shadows, uncapped frames, FPS readout on",
                         SettingControl::Toggle(c.ultra_mode, Action::ToggleUltra),
                     ),
@@ -5933,47 +5933,42 @@ impl Launcher {
             }
             // Not reachable from the category grid yet.
             SettingsCategory::About => {
-                // Zenox Launcher's own credits, in the app: who made it, and the licences of the
+                // FURUES Launcher's own credits, in the app: who made it, and the licences of the
                 // code it stands on. The names are the ones the source and the release notes
                 // carry; nothing here claims approval by Mojang, Microsoft or Starling.
                 let rows: [(&str, &str, SettingControl<'_>); 9] = [
                     (
-                        "ZENOX LAUNCHER",
-                        "The app: its launcher, look and releases",
-                        SettingControl::SectionHeader("About", Icon::SunriseLogo),
+                        "FURUES LAUNCHER",
+                        "The Android launcher, its interface and its releases",
+                        SettingControl::SectionHeader("About", Icon::Play),
                     ),
                     (
                         "Made by FLICXO",
-                        "Zenox Launcher's launcher shell, theme, icon, engine work and releases \
-                         are works of the Zenox Launcher project.",
+                        "FLICXO develops FURUES' interface, theme, artwork and release builds.",
                         SettingControl::SectionHeader("Credits", Icon::Check),
                     ),
                     (
-                        "FURUES — our Rust engine",
-                        "The engine in this app carries our name because the changes in it are \
-                         ours: the worker pools and their pooled passes, the start-up load order, \
-                         the phone memory and texture budgets, the renderer and shader work. It is \
-                         a modified engine, not one written from nothing.",
+                        "FURUES",
+                        "FURUES is this launcher's customized game engine, with its renderer, \
+                         startup flow, phone memory budgets and texture limits. It is modified \
+                         software, not a claim that every component was written from scratch.",
                         SettingControl::SectionHeader("Engine", Icon::Terminal),
                     ),
                     (
-                        "Built on Starling and Horizon",
-                        "The base is Starling's Android client on Horizon's Rust engine, then \
-                         Sunrise's. Their notices and licence text stay exactly as they shipped, \
-                         beside ours in LICENSE.",
-                        SettingControl::SectionHeader("Upstream", Icon::Check),
+                        "Open-source components",
+                        "Third-party attributions and required licence terms are available in \
+                         Licences and in the files shipped with this app.",
+                        SettingControl::SectionHeader("Credits", Icon::Check),
                     ),
                     (
-                        "Licence of this app",
-                        "Starling's engine is LGPL-3.0+ with Starling Additional Terms; Sunrise's \
-                         parts carry their own Required Notice. Both travel with this app, and our \
-                         own Required Notice (Zenox Launcher project, FLICXO) sits above them.",
+                        "Required licence notices",
+                        "Full upstream attributions and licence text are preserved with the app.",
                         SettingControl::Button("Licences", Action::AboutLicences, false),
                     ),
                     (
                         "No Minecraft files are shipped",
-                        "Zenox Launcher holds no Minecraft code, textures, sounds or other assets: \
-                         the game files are downloaded onto this phone from the player's own copy.",
+                        "FURUES includes no Minecraft code, textures, sounds or other game assets. \
+                         Game files come from the player's own copy.",
                         SettingControl::SectionHeader("Assets", Icon::Folder),
                     ),
                     (
@@ -5984,14 +5979,13 @@ impl Launcher {
                     ),
                     (
                         "This build",
-                        "Version 0.9.2 (Zenox Launcher pre-release, FURUES engine). Copy the \
-                         version line when \
-                         reporting a problem.",
+                        "FURUES Launcher pre-release. Copy the version line when reporting a \
+                         problem.",
                         SettingControl::Button("Version", Action::AboutVersion, false),
                     ),
                     (
                         "Source and releases",
-                        "The source, the licence files and every build stay public and free for \
+                        "The source, licence files and every build stay public and free for \
                          anyone who wants to check them.",
                         SettingControl::Button("Keep it free", Action::AboutKeepFree, false),
                     ),
@@ -6625,7 +6619,7 @@ impl Launcher {
             Some(Action::GameFiles) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
                     "Game files opened. Worlds, mods, packs, shaders and reports are available here."
-                } else { "Open system Files > Zenox Launcher." }.into();
+                } else { "Open system Files > FURUES Launcher." }.into();
             }
             Some(Action::WorldFiles) => {
                 let id = crate::ha_launcher::document_store::folder_id(
@@ -6634,7 +6628,7 @@ impl Launcher {
                 );
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "In Android Files, select a complete world folder, then Copy to a folder you choose."
-                } else { "Open system Files > Zenox Launcher > Worlds. Copy complete world folders while the game is closed." }.into();
+                } else { "Open system Files > FURUES Launcher > Worlds. Copy complete world folders while the game is closed." }.into();
             }
             Some(Action::WorkerLimit) => self.open_chooser(chooser::Kind::WorkerLimit),
             Some(Action::ChooseWorkerLimit(limit)) => {
@@ -6675,7 +6669,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "Opened in Files. Return here after copying files.".into()
                 } else {
-                    "Open the system Files app and choose Zenox Launcher.".into()
+                    "Open the system Files app and choose FURUES Launcher.".into()
                 };
             }
             Some(Action::Import(kind)) => {
@@ -6710,9 +6704,9 @@ impl Launcher {
             }
             Some(Action::Discord) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_discord() {
-                    "Zenox Launcher's Discord opened."
+                    "FURUES Launcher's Discord opened."
                 } else {
-                    "No app available to open Zenox Launcher's Discord."
+                    "No app available to open FURUES Launcher's Discord."
                 }
                 .into();
             }
@@ -7018,23 +7012,24 @@ impl Launcher {
                 // The licence of the code under the app, in the app: the same lines the files
                 // carry, so a copy of the APK cannot lose them.
                 self.catalog.status =
-                    "Zenox Launcher: an unofficial Android launcher on FURUES, built on \
-                    Starling (LGPL-3.0+ with the Starling Additional Terms) and Horizon's Rust \
-                    engine; Sunrise's parts carry their own Required Notice. Not an official \
-                    Minecraft product, not approved by or associated with Mojang or Microsoft. \
-                    No Minecraft files are included."
+                    "FURUES Launcher is unofficial. This build contains Starling's Android client \
+                    (LGPL-3.0+ with the Starling Additional Terms) and Horizon's Rust engine; \
+                    Sunrise components retain their Required Notice. The Zenox Launcher project \
+                    (FLICXO) Required Notice applies to its own work. See LICENSE and \
+                    THIRD_PARTY_NOTICES.md for the full terms. Not approved by or associated with \
+                    Mojang or Microsoft; no Minecraft files are included."
                         .into();
             }
             Some(Action::AboutVersion) => {
                 self.catalog.status = format!(
-                    "Zenox Launcher {} (pre-release, FURUES engine) · built {} · not an official Minecraft product",
+                    "FURUES Launcher {} (pre-release, FURUES engine) · built {} · not an official Minecraft product",
                     env!("CARGO_PKG_VERSION"),
                     option_env!("ZEN_BUILD_DAY").unwrap_or("2026-12"),
                 );
             }
             Some(Action::AboutKeepFree) => {
                 self.catalog.status =
-                    "Zenox Launcher stays public and free: the source, the licence \
+                    "FURUES Launcher stays public and free: the source, the licence \
                     files and every build can be checked by anyone."
                         .into();
             }
@@ -7057,7 +7052,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
                     "Opened Reports folder in system Files.".into()
                 } else {
-                    "Reports are saved in Zenox Launcher's diagnostics.".into()
+                    "Reports are saved in FURUES Launcher's diagnostics.".into()
                 };
             }
             Some(Action::ToggleOpenDirectly) => {
@@ -7073,11 +7068,11 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
                     format!(
-                        "Zenox Launcher now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
+                        "FURUES Launcher now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
                         self.catalog.config.profile + 1
                     )
                 } else {
-                    "Zenox Launcher opens in the launcher.".into()
+                    "FURUES Launcher opens in the launcher.".into()
                 };
             }
             Some(Action::ToggleLauncherAnimations) => {

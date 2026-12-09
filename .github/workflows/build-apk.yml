@@ -1,0 +1,76 @@
+name: Build ZenLauncher APK
+
+# Builds the ZenLauncher Android APK on GitHub's free runners (16 GB RAM),
+# so a Windows/Android-only user can get an installable APK without a PC.
+# The resulting artifact appears under Actions -> this run -> Artifacts.
+#
+# Notes:
+#   * Keep the repository public. The PolyForm Shield license allows free
+#     distribution of this fork, and requires the source stay public and free
+#     of charge; the output APK is not a secret either.
+#   * Microsoft sign-in stays disabled unless the MSA client ID is stored as
+#     a repository secret named ZENLAUNCHER_MSA_CLIENT_ID (Settings ->
+#     Secrets and variables -> Actions). Ely.by and offline profiles work
+#     without it.
+#   * The APK is signed with the locally generated debug key. For a real
+#     release, add ZENLAUNCHER_ANDROID_KEYSTORE (base64) plus
+#     ZENLAUNCHER_ANDROID_KEY_ALIAS / STORE_PASSWORD / KEY_PASSWORD secrets
+#     and wire them into the build env.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ zenlauncher ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Rust 1.95.0
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+          targets: aarch64-linux-android
+      - run: rustup component add rust-src
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android platform / build-tools / NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358"
+
+      - name: Build APK
+        env:
+          ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
+        run: python3 packaging/android/build_apk.py --dev --profile quick --zip
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenlauncher-dev-apk
+          path: |
+            target/android/*.apk
+            target/android/*.apk.zip
+          retention-days: 14

@@ -42,7 +42,9 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.95.0
-          targets: aarch64-linux-android
+          # arm64 for current phones, armv7 for 32-bit ones (the question this
+          # workflow hit first: a Galaxy A10 is armeabi-v7a).
+          targets: aarch64-linux-android,armv7-linux-androideabi
       - run: rustup component add rust-src
 
       - name: Install cargo-ndk
@@ -69,10 +71,18 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;28.2.13676358"
 
-      - name: Build APK
+      # Both ABIs, one job: the arm64 build takes ~80 min, and the armv7 one reuses
+      # every dependency crate that is not target-specific, so the second pass is
+      # much shorter. `--abi` is a supported flag of build_apk.py (TARGETS).
+      - name: Build APK (arm64-v8a)
         env:
           ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
-        run: python3 packaging/android/build_apk.py --dev --profile quick --zip
+        run: python3 packaging/android/build_apk.py --dev --profile quick --zip --abi arm64-v8a
+
+      - name: Build APK (armeabi-v7a)
+        env:
+          ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
+        run: python3 packaging/android/build_apk.py --dev --profile quick --zip --abi armeabi-v7a
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

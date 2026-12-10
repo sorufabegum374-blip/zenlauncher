@@ -1314,13 +1314,14 @@ fn compile(version: &str, github: bool, shared: &Mutex<Shared>) -> Result<String
         s.building_since = None;
     };
     let for_development = std::env::var("HORIZON_BUILD_SERVER").ok();
+    // Read before the move below: `or_else` takes `for_development` by value.
+    let own_service = for_development.is_some();
     let custom = for_development.is_none().then(custom_server).flatten();
     // ZenLauncher never sends mods to the upstream owner's build service without the
     // player explicitly choosing a compatible server.
     let server = for_development.or_else(|| custom.clone()).ok_or_else(|| {
         "Native mod builds need a compatible build server. Set one in Settings.".to_owned()
     })?;
-    let own_service = for_development.is_some();
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(40))

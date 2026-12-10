@@ -141,6 +141,11 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 wgpu = { version = "30.0.1", default-features = false, features = ["gles"] }
 
 [features]
+# ZenLauncher's own animated background and motion media. Declared here because this
+# crate owns android_control_theme.rs; horizon-client-lib (which compiles the same
+# file without `ha_launcher` or the image crate) leaves it off and takes the
+# static path instead.
+zen_media = []
 # Source retention only: not compiled/tested on the fork; incompatible with typed residency.
 # Do not enable (including via --all-features); integration is tracked in #3491.
 upstream-parallel-mobs = []

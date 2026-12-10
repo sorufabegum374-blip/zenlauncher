@@ -763,7 +763,13 @@ type ZenBackground = (u32, u32, Vec<u8>);
 
 /// The bundled, original ZenLauncher key art is decoded once and then uploaded to the HUD atlas
 /// through the normal image cache. No game assets are embedded in the APK.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(feature = "zen_media")))]
+fn zen_background() -> &'static Option<ZenBackground> {
+    static EMPTY: std::sync::OnceLock<Option<ZenBackground>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(|| None)
+}
+
+#[cfg(all(target_os = "android", feature = "zen_media"))]
 fn zen_background() -> &'static Option<ZenBackground> {
     static IMAGE: OnceLock<Option<ZenBackground>> = OnceLock::new();
     IMAGE.get_or_init(|| {
@@ -1859,14 +1865,20 @@ impl<'a> Ui<'a> {
         live: bool,
     ) {
         if theme.is_light {
-            if live && crate::ha_launcher::media::video_enabled() {
-                self.fill(x, y, w, h, color::with_alpha(theme.bg_solid, 220));
+            // `ha_launcher` lives in the game crate; horizon-client-lib compiles this
+            // file without it, so the subset build takes the static-background path.
+            #[cfg(feature = "zen_media")]
+            let video_live = live && crate::ha_launcher::media::video_enabled();
+            #[cfg(not(feature = "zen_media"))]
+            let video_live = false;
+            if video_live {
+                self.fill(x, y, w, h, color::with_alpha(theme.bg_solid, 220.0));
             } else {
                 self.draw_theme_background(x, y, w, h, theme);
             }
             return;
         }
-        if !live || !crate::ha_launcher::media::video_enabled() {
+        if !video_live {
             self.fill(x, y, w, h, theme.bg_solid);
             if let Some((iw, ih, rgba)) = zen_background() {
                 let scale = (w / *iw as f32).max(h / *ih as f32);

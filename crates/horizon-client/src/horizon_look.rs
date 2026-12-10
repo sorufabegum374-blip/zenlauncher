@@ -35,7 +35,8 @@ static SIZES: OnceLock<Sizes> = OnceLock::new();
 /// Give the engine ZenLauncher's look; call it once, before the first window opens.
 pub(crate) fn give() {
     horizon_client::window::set_icon_png(theme::ICON_PNG);
-    let (blocks, dark) = (theme::BLOCKS_DARK, theme::DARK);
+    // Only the blocks palette is read here: the overlay colours are the launcher's own.
+    let blocks = theme::BLOCKS_DARK;
     let sizes = Sizes {
         // A phone's small text: 11 dp captions and 12 dp micro-labels are the floor for legibility
         // on a 60 Hz LCD a hand's length away, and the design system's own web sizes (11–14) were

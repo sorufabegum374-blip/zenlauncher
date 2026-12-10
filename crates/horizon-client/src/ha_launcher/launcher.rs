@@ -134,7 +134,7 @@ impl Launcher {
         // The launcher's own look (colours, type scale, radii), installed before the first draw so
         // every page, dialog and settings row is built with it: `entry.rs` calls the same `give`
         // for the game's own process, which never runs this (docs/design-system.md).
-        crate::horizon_look::give();
+        crate::entry::horizon_look::give();
         let mut catalog = Catalog::new(&home);
         if crate::ha_launcher::diagnostics::previous_unclean(&home) {
             catalog.status = crate::ha_launcher::diagnostics::summary(&home);

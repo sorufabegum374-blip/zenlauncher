@@ -2324,7 +2324,7 @@ impl ThemePreset {
 
     pub fn subtitle(self) -> &'static str {
         match self {
-            Self::ZenGlass => "Cinematic voxel glass · violet / cyan",
+            Self::ZenGlass => "ZenLauncher · mint on deep blue-black",
             Self::ObsidianViolet => "Signature Horizon dark violet",
             Self::CyberCyan => "Deep slate with electric cyan",
             Self::EmeraldForest => "Woodland moss with emerald mint",
@@ -2339,8 +2339,14 @@ impl ThemePreset {
     /// Returns `(bg_rgb, surface_rgb, accent_rgb, grad_start_rgb, grad_mid_rgb, grad_end_rgb, is_light)`
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
+            // ZenLauncher's own face: Horizon Android's "Zen Glass" was a violet/cyan cinematic
+            // glass, the same family as every other preset here. This is the fork's: mint on a
+            // deep blue-black page, three flat stops that get darker toward the bottom so the
+            // cards and the Play button sit on depth rather than on a tint. The user's saved
+            // hex values (custom_*_hex) still win once they change anything, and the other
+            // presets are untouched.
             Self::ZenGlass => (
-                0x07080F, 0x111426, 0x9B7CFF, 0x0B0A1A, 0x11102A, 0x05060B, false,
+                0x070A12, 0x0E1522, 0x2FD6A8, 0x0A1526, 0x070C15, 0x04060B, false,
             ),
             Self::ObsidianViolet | Self::Custom => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
@@ -2491,13 +2497,13 @@ impl Default for LauncherThemeConfig {
             preset: ThemePreset::ZenGlass,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Gradient,
-            custom_bg_hex: "#07080F".into(),
-            custom_surface_hex: "#111426".into(),
-            custom_accent_hex: "#9B7CFF".into(),
+            custom_bg_hex: "#070A12".into(),
+            custom_surface_hex: "#0E1522".into(),
+            custom_accent_hex: "#2FD6A8".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#0B0A1A".into(),
-            gradient_mid_hex: "#11102A".into(),
-            gradient_end_hex: "#05060B".into(),
+            gradient_start_hex: "#0A1526".into(),
+            gradient_mid_hex: "#070C15".into(),
+            gradient_end_hex: "#04060B".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
         }
@@ -2607,22 +2613,22 @@ impl LauncherThemeConfig {
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#07080F".into();
+            self.custom_bg_hex = "#070A12".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
-            self.custom_surface_hex = "#111426".into();
+            self.custom_surface_hex = "#0E1522".into();
         }
         if parse_hex_color(&self.custom_accent_hex).is_none() {
-            self.custom_accent_hex = "#9B7CFF".into();
+            self.custom_accent_hex = "#2FD6A8".into();
         }
         if parse_hex_color(&self.gradient_start_hex).is_none() {
-            self.gradient_start_hex = "#0B0A1A".into();
+            self.gradient_start_hex = "#0A1526".into();
         }
         if parse_hex_color(&self.gradient_mid_hex).is_none() {
-            self.gradient_mid_hex = "#11102A".into();
+            self.gradient_mid_hex = "#070C15".into();
         }
         if parse_hex_color(&self.gradient_end_hex).is_none() {
-            self.gradient_end_hex = "#05060B".into();
+            self.gradient_end_hex = "#04060B".into();
         }
     }
 
@@ -3048,7 +3054,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#07080F");
+        assert_eq!(cfg.custom_bg_hex, "#070A12");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
         assert_eq!(LauncherThemeConfig::default().preset, ThemePreset::ZenGlass);
 

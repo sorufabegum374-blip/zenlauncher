@@ -146,10 +146,8 @@ fn resolve(home: &Path, id: &str) -> io::Result<Document> {
 }
 fn row(home: &Path, id: &str) -> io::Result<Value> {
     if id == ROOT {
-        return Ok(
-            json!({"document_id": ROOT, "_display_name": "ZenLauncher",
-            "mime_type": DIRECTORY, "flags": 0}),
-        );
+        return Ok(json!({"document_id": ROOT, "_display_name": "ZenLauncher",
+            "mime_type": DIRECTORY, "flags": 0}));
     }
     let doc = resolve(home, id)?;
     let meta = fs::symlink_metadata(&doc.path)?;

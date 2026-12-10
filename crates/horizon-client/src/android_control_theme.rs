@@ -1864,13 +1864,13 @@ impl<'a> Ui<'a> {
         theme: &ResolvedTheme,
         live: bool,
     ) {
+        // `ha_launcher` lives in the game crate; horizon-client-lib compiles this file
+        // without it, so the subset build takes the static-background path.
+        #[cfg(feature = "zen_media")]
+        let video_live = live && crate::ha_launcher::media::video_enabled();
+        #[cfg(not(feature = "zen_media"))]
+        let video_live = false;
         if theme.is_light {
-            // `ha_launcher` lives in the game crate; horizon-client-lib compiles this
-            // file without it, so the subset build takes the static-background path.
-            #[cfg(feature = "zen_media")]
-            let video_live = live && crate::ha_launcher::media::video_enabled();
-            #[cfg(not(feature = "zen_media"))]
-            let video_live = false;
             if video_live {
                 self.fill(x, y, w, h, color::with_alpha(theme.bg_solid, 220.0));
             } else {

@@ -34,7 +34,11 @@ fn native_mods_load() -> bool {
         Ok("1") => true,
         Ok("0") => false,
         _ => std::fs::read_to_string("/proc/self/maps")
-            .is_ok_and(|maps| maps.contains("/libhorizon_mod_host.so")),
+            // The desktop's host is a library of its own; the phone's is linked into
+            // `libhorizon_android.so` (Android has no separate host), so both count.
+            .is_ok_and(|maps| {
+                maps.contains("/libhorizon_mod_host.so") || maps.contains("/libhorizon_android.so")
+            }),
     })
 }
 
@@ -110,6 +114,11 @@ pub struct Config {
     pub ui_scale_percent: u32,
     #[serde(default)]
     pub super_perf_mode: bool,
+    /// ZenLauncher's "Ultra": the fastest preset the launcher has, not a lower one. Turns the
+    /// settings that cost frames off, keys the frame budget to the display, and shows the frame
+    /// rate so the gain is visible (`launcher.rs::write_ultra_game_options`).
+    #[serde(default)]
+    pub ultra_mode: bool,
     #[serde(default)]
     pub battery_perf_mode: bool,
     #[serde(default)]
@@ -276,7 +285,8 @@ impl Config {
         crate::ha_launcher::client::ui_theme::motion::set_reduced_motion(
             config.disable_launcher_animations
                 || config.super_perf_mode
-                || config.battery_perf_mode,
+                || config.battery_perf_mode
+                || config.ultra_mode,
         );
         crate::ha_launcher::client::ui_theme::motion::set_game_animations_disabled(
             config.disable_game_animations,

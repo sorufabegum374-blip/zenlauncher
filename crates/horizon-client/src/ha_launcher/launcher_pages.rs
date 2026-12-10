@@ -343,6 +343,8 @@ pub(super) enum Action {
     OpenReportsFolder,
     // Experimental settings actions
     ToggleSuperPerf,
+    /// ZenLauncher's Ultra: the fastest preset, and the only one that shows the frame rate.
+    ToggleUltra,
     ToggleBatteryPerf,
     ToggleMaxFpsMode,
     ToggleZeroLatencyTouch,
@@ -5374,6 +5376,11 @@ impl Launcher {
                         SettingControl::SectionHeader(active_mode_badge, Icon::Flask),
                     ),
                     (
+                        "Ultra Mode (ZenLauncher)",
+                        "Fastest preset: low-latency frames, upload budget raised, and the FPS counter on",
+                        SettingControl::Toggle(c.ultra_mode, Action::ToggleUltra),
+                    ),
+                    (
                         "Super Performance Mode",
                         "Aggressive chunk culling, fast clouds, minimal particles & Vulkan batching",
                         SettingControl::Toggle(c.super_perf_mode, Action::ToggleSuperPerf),
@@ -5748,6 +5755,33 @@ impl Launcher {
                 });
             }
             // Experimental settings mutations
+            Some(Action::ToggleUltra) => {
+                self.catalog.config.ultra_mode = !self.catalog.config.ultra_mode;
+                if self.catalog.config.ultra_mode {
+                    // Ultra is the fastest preset, so the slower modes stand down and the
+                    // game's own options are written now (launcher.rs::write_ultra_game_options
+                    // does the same at start, for the first launch of the mode).
+                    self.catalog.config.battery_perf_mode = false;
+                    self.catalog.config.max_fps_mode = true;
+                    crate::ha_launcher::launcher::write_ultra_game_options(
+                        &self.catalog,
+                        &self.home,
+                    );
+                }
+                crate::ha_launcher::client::ui_theme::motion::set_reduced_motion(
+                    self.catalog.config.super_perf_mode
+                        || self.catalog.config.battery_perf_mode
+                        || self.catalog.config.ultra_mode,
+                );
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.ultra_mode {
+                    "Ultra Mode enabled: fastest preset, 8-section view, uncapped frames, FPS counter on."
+                } else {
+                    "Ultra Mode disabled."
+                }
+                .into();
+            }
             Some(Action::ToggleSuperPerf) => {
                 self.catalog.config.super_perf_mode = !self.catalog.config.super_perf_mode;
                 if self.catalog.config.super_perf_mode {

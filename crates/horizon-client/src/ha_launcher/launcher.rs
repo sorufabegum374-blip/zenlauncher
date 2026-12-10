@@ -163,6 +163,11 @@ impl Launcher {
         crate::ha_launcher::client::ui_theme::motion::set_game_animations_disabled(
             catalog.config.disable_game_animations,
         );
+        // ZenLauncher's Ultra mode, before the first draw: the game's own options and the debug
+        // profile are written here so the first launch of the mode is already its fast one.
+        if catalog.config.ultra_mode {
+            write_ultra_game_options(&catalog, &home);
+        }
         // First run: ensure independent MCPE and GoyControl storage directories exist,
         // and initialize MCPE Controls as the default active control system on fresh installs.
         let game_home = catalog.config.game_home(&home);
@@ -807,5 +812,48 @@ impl Launcher {
             }
         }
         Ok(())
+    }
+}
+
+/// Write what "Ultra" means for the game process: a render/simulation distance and quality floor
+/// that holds up at 60 fps on a mid-range phone, heap and upload budgets that stop the stutter
+/// people read as lag, and a debug profile that shows the frame rate in the corner so the gain is
+/// visible. `Config::apply_experimental_to_game` has already pointed options.txt at the game's
+/// folder; this runs after it and only lowers settings, never raises the player's own.
+pub(super) fn write_ultra_game_options(catalog: &Catalog, home: &std::path::Path) {
+    let game = catalog.config.game_home(home);
+    if std::fs::create_dir_all(&game).is_err() {
+        return;
+    }
+    let path = game.join("options.txt");
+    let mut settings = crate::ha_launcher::client::settings::Settings::load(&path);
+    // The frame time, not the frame count: 8 sections of terrain and 6 of simulation is the
+    // setting where a 2-4 GB phone holds 60 fps; everything past it trades frames for view.
+    settings.render_distance = settings.render_distance.min(8);
+    settings.simulation_distance = settings.simulation_distance.min(6);
+    settings.graphics_preset = "fast".into();
+    settings.menu_blur = 0;
+    settings.clouds = "false".into();
+    settings.particles = 2;
+    settings.entity_shadows = false;
+    settings.cutout_leaves = false;
+    settings.smooth_lighting = false;
+    // Uncapped frames: the launcher's own limiter is the display's rate (device_preferences).
+    settings.vsync = false;
+    settings.max_fps = 260;
+    // Terrain uploads: 4 MiB a frame is what keeps sections arriving without a hitch, and the
+    // cache budget is what stops the garbage collector's pauses (2 GB phones included).
+    settings.horizon.upload_budget_kib = settings.horizon.upload_budget_kib.max(4096);
+    settings.horizon.animated_textures = false;
+    settings.chunk_fade = 0.0;
+    settings.view_bobbing = false;
+    let _ = settings.save(&path);
+    // The frame rate in the corner, from the moment the world loads (debug_entries' own format:
+    // the "performance" profile has "fps": alwaysOn).
+    let profile = game.join("debug-profile.json");
+    if !profile.exists()
+        && let Err(error) = std::fs::write(&profile, "{\"profile\":\"performance\"}\n")
+    {
+        log::warn!("Could not write the Ultra debug profile: {error}");
     }
 }

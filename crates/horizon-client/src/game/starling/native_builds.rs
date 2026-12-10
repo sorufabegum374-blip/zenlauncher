@@ -599,6 +599,14 @@ fn native_libs() -> PathBuf {
 /// Whether this APK plays mods as libraries of their own: its game is a set of Rust libraries
 /// (built with -C prefer-dynamic), the mod host one of them, which a usual build folds into its one
 /// library. STARLING_STORE_LOADER=1 or 0 says so in place of the look.
+/// How a process says it has the mod host: the desktop opens it as a library of its own, the
+/// phone links it into `libhorizon_android.so` (Android ships no separate host), so asking for the
+/// library's name alone answered "no" on every Android build - and with it the native mods (the
+/// FPS counter among them) were treated as unsupported by a game that can load them.
+const MOD_HOST_MARKER: &str = "libhorizon_mod_host.so";
+/// The phone's own library, which has the host compiled in (`android_lib.rs`).
+const PHONE_HOST_MARKER: &str = "libhorizon_android.so";
+
 fn loads_store_builds() -> bool {
     match std::env::var("STARLING_STORE_LOADER").as_deref() {
         Ok("1") => return true,
@@ -606,7 +614,7 @@ fn loads_store_builds() -> bool {
         _ => {}
     }
     std::fs::read_to_string("/proc/self/maps")
-        .is_ok_and(|maps| maps.contains("/libhorizon_mod_host.so"))
+        .is_ok_and(|maps| maps.contains(MOD_HOST_MARKER) || maps.contains(PHONE_HOST_MARKER))
 }
 
 /// This game's own build, the commit its libraries come from, when the APK says it: a mod's

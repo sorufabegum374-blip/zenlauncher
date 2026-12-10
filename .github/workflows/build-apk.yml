@@ -1,8 +1,7 @@
 name: Build ZenLauncher APK
 
 # Builds the ZenLauncher Android APK on GitHub's free runners (16 GB RAM),
-# so a Windows/Android-only user can get an installable APK without a PC.
-# The resulting artifact appears under Actions -> this run -> Artifacts.
+# so an Android-only user can get an installable APK without a PC.
 #
 # Notes:
 #   * Keep the repository public. The PolyForm Shield license allows free
@@ -16,6 +15,13 @@ name: Build ZenLauncher APK
 #     release, add ZENLAUNCHER_ANDROID_KEYSTORE (base64) plus
 #     ZENLAUNCHER_ANDROID_KEY_ALIAS / STORE_PASSWORD / KEY_PASSWORD secrets
 #     and wire them into the build env.
+#
+# Profile: the game itself is built with `fast` (a release with incremental
+# codegen: `optimised` code, cheap links), NOT `quick`. `quick` exists for
+# editing sessions - it optimises each of 256 codegen units separately with
+# LTO off - and an APK built with it runs noticeably slower than the shipped
+# Starling/Horizon builds, which use Fast/Release. See Cargo.toml's [profile.*]
+# table and packaging/android/native_build.sh (PROFILE:-fast).
 
 on:
   workflow_dispatch:
@@ -28,7 +34,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        # arm64 for current phones, armv7 for 32-bit ones (a Galaxy A10 is armeabi-v7a).
+        abi: [arm64-v8a, armeabi-v7a]
+    name: build (${{ matrix.abi }})
     steps:
       - uses: actions/checkout@v4
 
@@ -42,8 +55,6 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.95.0
-          # arm64 for current phones, armv7 for 32-bit ones (the question this
-          # workflow hit first: a Galaxy A10 is armeabi-v7a).
           targets: aarch64-linux-android,armv7-linux-androideabi
       - run: rustup component add rust-src
 
@@ -71,23 +82,18 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;28.2.13676358"
 
-      # Both ABIs, one job: the arm64 build takes ~80 min, and the armv7 one reuses
-      # every dependency crate that is not target-specific, so the second pass is
-      # much shorter. `--abi` is a supported flag of build_apk.py (TARGETS).
-      - name: Build APK (arm64-v8a)
+      # `fast` = release optimisation with incremental codegen; this is the profile
+      # horizon's own measurement and shipping builds use. `quick` (the old value)
+      # is the editing profile and produces a visibly slower game.
+      - name: Build APK (${{ matrix.abi }})
         env:
           ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
-        run: python3 packaging/android/build_apk.py --dev --profile quick --zip --abi arm64-v8a
-
-      - name: Build APK (armeabi-v7a)
-        env:
-          ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
-        run: python3 packaging/android/build_apk.py --dev --profile quick --zip --abi armeabi-v7a
+        run: python3 packaging/android/build_apk.py --dev --profile fast --zip --abi ${{ matrix.abi }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: zenlauncher-dev-apk
+          name: zenlauncher-dev-apk-${{ matrix.abi }}
           path: |
             target/android/*.apk
             target/android/*.apk.zip

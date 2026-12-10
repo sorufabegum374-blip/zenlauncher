@@ -91,4 +91,4 @@ jobs:
           path: |
             target/android/*.apk
             target/android/*.apk.zip
-          retention-days: 14
+          retention-days: 90

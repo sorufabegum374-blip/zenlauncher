@@ -50,8 +50,16 @@ jobs:
         with:
           tool: cargo-ndk
 
+      # Setup the SDK with the tools this workflow itself needs. The action's own
+      # package list asks sdkmanager for the obsolete "tools" package, which no longer
+      # exists (`Warning: Failed to find package 'tools'` -> exit 1). The runner image
+      # already has ANDROID_HOME/cmdline-tools; only platform-tools is added here so
+      # packaging/android/build_apk.py finds adb, keytool and apksigner beside it.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          cmdline-tools-version: latest
 
       - name: Install pinned Android platform / build-tools / NDK
         run: |

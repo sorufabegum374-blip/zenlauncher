@@ -478,7 +478,7 @@ pub(super) fn button_rounded(
     } else {
         15.0
     };
-    // A label ending in " v" opens a list (Horizon Android's convention): the "v" is drawn as a
+    // A label ending in " v" opens a list (ZenLauncher Android's convention): the "v" is drawn as a
     // chevron at the right, not as a letter after the text.
     let dropdown = label.strip_suffix(" v");
     let label = dropdown.unwrap_or(label);
@@ -1800,7 +1800,7 @@ impl Launcher {
                     content_x + 64.0,
                     y + 45.0,
                     my3_accent(),
-                    "Horizon Built-in • Tap for versions, Modrinth info & screenshots",
+                    "ZenLauncher Built-in • Tap for versions, Modrinth info & screenshots",
                 );
                 if let Some(c) = ui.clip_rect(card_rect) {
                     self.targets.push((c, Action::OpenBundledProject(id)));
@@ -5060,7 +5060,7 @@ impl Launcher {
                     ),
                     (
                         "Export Active Control Preset",
-                        "Export current layout JSON to Horizon Reports & controls folder",
+                        "Export current layout JSON to ZenLauncher Reports & controls folder",
                         SettingControl::Button("Export JSON", Action::ExportControlProfile, false),
                     ),
                     (
@@ -5642,7 +5642,7 @@ impl Launcher {
                         slug: (*id).to_owned(),
                         title: (*title).to_owned(),
                         summary: (*desc).to_owned(),
-                        author: "Horizon Built-in".into(),
+                        author: "ZenLauncher Built-in".into(),
                         downloads: 0,
                         icon: None,
                         page: String::new(),

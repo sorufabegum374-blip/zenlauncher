@@ -64,7 +64,7 @@ pub fn validate(
     }
     let file = std::fs::File::open(path)?;
     if kind == Kind::Mods && file.metadata()?.len() > 32 << 20 {
-        return Err("Horizon mod exceeds 32 MiB".into());
+        return Err("ZenLauncher mod exceeds 32 MiB".into());
     }
     if file.metadata()?.len() > MAX_INPUT {
         return Err("Import exceeds 256 MiB".into());
@@ -160,7 +160,7 @@ pub fn validate(
         // Accept both sandboxed code and upstream content-only packages. The
         // shared parser requires mod.wasm unless the manifest grants registries.
         horizon_mod_package::Package::read(path)
-            .map_err(|e| format!("Invalid Horizon mod: {e}"))?;
+            .map_err(|e| format!("Invalid ZenLauncher mod: {e}"))?;
     }
     Ok(kind == Kind::Shaders && native_shader)
 }

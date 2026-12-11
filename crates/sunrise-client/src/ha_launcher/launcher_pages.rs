@@ -1442,10 +1442,64 @@ impl Launcher {
                     Action::CancelInstall,
                 );
             } else {
-                let card_y = 66.0 + slide_y;
-                let card_h = (h - 178.0).clamp(220.0, 280.0);
+                // A welcome line over the card, the way a desktop launcher opens (the player's
+                // own name when there is one): the Play page had no greeting and the card began
+                // straight under the header, so the screen read as a form.
+                let greeting_name = self
+                    .catalog
+                    .config
+                    .name
+                    .trim()
+                    .is_empty()
+                    .then_some("")
+                    .unwrap_or_else(|| self.catalog.config.name.trim());
+                let (greet, sub) = if greeting_name.is_empty() {
+                    ("Welcome back".to_owned(), "Everything is ready to play.")
+                } else {
+                    (
+                        format!(
+                            "Welcome back, {}",
+                            greeting_name
+                                .split_whitespace()
+                                .next()
+                                .unwrap_or(greeting_name)
+                        ),
+                        "Everything is ready to play.".to_owned(),
+                    )
+                };
+                let greet = ui.fit_text(Face::SemiBold, 21.0, &greet, content_w - 8.0);
+                ui.text(
+                    Face::SemiBold,
+                    21.0,
+                    content_x + 2.0,
+                    30.0 + slide_y,
+                    my3_text(),
+                    &greet,
+                );
+                let sub = ui.fit_text(Face::Regular, 13.0, &sub, content_w - 8.0);
+                ui.text(
+                    Face::Regular,
+                    13.0,
+                    content_x + 2.0,
+                    56.0 + slide_y,
+                    my3_muted(),
+                    &sub,
+                );
+
+                let card_y = 82.0 + slide_y;
+                let card_h = (h - 194.0).clamp(200.0, 262.0);
+                // The card sits on a violet edge - one hairline of the accent along the top,
+                // fainter than a border, so it reads as light rather than a box.
                 ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
                 ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
+                ui.rounded(
+                    content_x + 18.0,
+                    card_y,
+                    content_w - 36.0,
+                    1.5,
+                    0.75,
+                    color::with_alpha(my3_accent(), 0.55),
+                );
 
                 // The hero: the app's own icon, small, breathing in the card's top-right corner
                 // with a halo behind it. A phone's launcher should look like the icon it was

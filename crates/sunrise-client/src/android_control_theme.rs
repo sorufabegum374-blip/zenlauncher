@@ -16,17 +16,17 @@ use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 
-/// ZenLauncher's accent family: mint on a deep blue-black page. Sunrise's violet stays untouched in
+/// ZenLauncher's accent family: violet on a near-black page, the icon's own colour. Sunrise's violet stays untouched in
 /// `sunrise-theme` (the game's own menus keep it); only the launcher's overlay look is set here.
-const ZEN_ACCENT: u32 = 0x2fd6a8;
-const ZEN_ACCENT_HI: u32 = 0x7cf0cf;
-const ZEN_PAGE: u32 = 0x080a10;
+const ZEN_ACCENT: u32 = 0x9320f8;
+const ZEN_ACCENT_HI: u32 = 0xc08bff;
+const ZEN_PAGE: u32 = 0x07030c;
 const ZEN_INK: u32 = 0xf0f2f7;
 const ZEN_INK_SOFT: u32 = 0xc2c7d4;
 const ZEN_MUTED: u32 = 0x8d94a6;
 const ZEN_RULE: u32 = 0x1a1e29;
-/// On the accent's face: near-black reads 12:1 on the mint, where white reads 1.9:1.
-const ZEN_ON_ACCENT: u32 = 0x06110d;
+/// On the accent's face: white reads 5.4:1 on the violet, near-black only 3.9:1.
+const ZEN_ON_ACCENT: u32 = 0xfdfbff;
 
 /// Give the launcher ZenLauncher's look: the colours, type scale and plates of every page it
 /// draws, installed into the engine's `menu_style` extension points (`docs/design-system.md`).
@@ -2278,8 +2278,13 @@ impl ThemePreset {
     /// Returns `(bg_rgb, surface_rgb, accent_rgb, grad_start_rgb, grad_mid_rgb, grad_end_rgb, is_light)`
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
-            Self::ObsidianViolet | Self::Custom => (
+            Self::ObsidianViolet => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
+            ),
+            // ZenLauncher's own: the icon's violet on its near-black plate. A player's saved hex
+            // values still win once they change anything (`sanitize` and the pickers write them).
+            Self::Custom => (
+                0x07030C, 0x150A22, 0x9320F8, 0x150A26, 0x0B0514, 0x04020A, false,
             ),
             Self::CyberCyan => (
                 0x0C131F, 0x152033, 0x38BDF8, 0x0D1B2E, 0x102942, 0x09101B, false,
@@ -2424,16 +2429,17 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            preset: ThemePreset::ObsidianViolet,
+            // ZenLauncher's own defaults: the icon's violet on the near-black its plate is.
+            preset: ThemePreset::Custom,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Solid,
-            custom_bg_hex: "#070A12".into(),
-            custom_surface_hex: "#0E1522".into(),
-            custom_accent_hex: "#2FD6A8".into(),
+            custom_bg_hex: "#07030C".into(),
+            custom_surface_hex: "#150A22".into(),
+            custom_accent_hex: "#9320F8".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#0A1526".into(),
-            gradient_mid_hex: "#070C15".into(),
-            gradient_end_hex: "#04060B".into(),
+            gradient_start_hex: "#150A26".into(),
+            gradient_mid_hex: "#0B0514".into(),
+            gradient_end_hex: "#04020A".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
         }
@@ -2980,7 +2986,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#13111C");
+        assert_eq!(cfg.custom_bg_hex, "#07030C");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);

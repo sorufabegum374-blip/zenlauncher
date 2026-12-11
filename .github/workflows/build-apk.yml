@@ -99,11 +99,16 @@ jobs:
 
       # The released APK uses `fast` (upstream's own choice: "fewer codegen units:
       # a little quicker in game"); `quick` is its edit-loop profile.
+      # arm64 links the game as a dylib (RUSTFLAGS=-C prefer-dynamic) and rustc refuses
+      # `prefer-dynamic` under LTO ("cannot prefer dynamic linking when performing LTO"), so that
+      # leg keeps a no-LTO profile and armeabi-v7a - the static one, and the one this fork's
+      # phones install - gets the thin-LTO `fast` profile.
       - name: Build the APK (${{ matrix.abi }})
         env:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
-          PROFILE: fast
+          PROFILE: ${{ matrix.abi == 'arm64-v8a' && 'quick' || 'fast' }}
+          CARGO_PROFILE_QUICK_LTO: "off"
         run: python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE"
 
       - name: Upload APK artifact

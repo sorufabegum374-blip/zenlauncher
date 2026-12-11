@@ -1447,12 +1447,43 @@ impl Launcher {
                 ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
                 ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
 
-                ui.text(
+                // The hero: the app's own icon, small, breathing in the card's top-right corner
+                // with a halo behind it. A phone's launcher should look like the icon it was
+                // opened from; the card had a title and nothing else above the button.
+                let hero = (card_h * 0.34).clamp(46.0, 74.0);
+                let hero_x = content_x + content_w - hero - 18.0;
+                let hero_y = card_y + 14.0;
+                // The hero owns the card's right side, so both text lines stop before it.
+                let text_w = (hero_x - (content_x + 22.0) - 10.0).max(120.0);
+                if hero_x > content_x + content_w * 0.55 {
+                    // The halo: three plates, each larger and fainter, so the edge is soft
+                    // without a blur pass the phone cannot afford.
+                    for (k, a) in [(0.14_f32, 0.05_f32), (0.07, 0.07), (0.0, 0.10)] {
+                        let pad = hero * k;
+                        ui.rounded(
+                            hero_x - pad,
+                            hero_y - pad,
+                            hero + pad * 2.0,
+                            hero + pad * 2.0,
+                            hero * 0.30 + pad,
+                            color::with_alpha(my3_accent(), a),
+                        );
+                    }
+                    ui.image(
+                        "zenlauncher.hero",
+                        crate::ha_launcher::zen_hero::HERO_W,
+                        crate::ha_launcher::zen_hero::HERO_H,
+                        crate::ha_launcher::zen_hero::HERO_RGBA,
+                        hero_x,
+                        hero_y,
+                        hero,
+                        hero,
+                    );
+                }
+
+                let title = ui.fit_text(
                     Face::SemiBold,
                     23.0,
-                    content_x + 22.0,
-                    card_y + 18.0,
-                    my3_text(),
                     if installed {
                         "Ready to play"
                     } else if compact {
@@ -1460,6 +1491,25 @@ impl Launcher {
                     } else {
                         "Your Java worlds, on Android"
                     },
+                    text_w,
+                );
+                ui.text(
+                    Face::SemiBold,
+                    23.0,
+                    content_x + 22.0,
+                    card_y + 18.0,
+                    my3_text(),
+                    &title,
+                );
+                let subtitle = ui.fit_text(
+                    Face::Regular,
+                    14.0,
+                    &format!(
+                        "Minecraft 26.3 • Profile {} • {}",
+                        self.catalog.config.profile + 1,
+                        self.catalog.config.renderer.label()
+                    ),
+                    text_w,
                 );
                 ui.text(
                     Face::Regular,
@@ -1467,11 +1517,7 @@ impl Launcher {
                     content_x + 22.0,
                     card_y + 52.0,
                     my3_muted(),
-                    &format!(
-                        "Minecraft 26.3 • Profile {} • {}",
-                        self.catalog.config.profile + 1,
-                        self.catalog.config.renderer.label()
-                    ),
+                    &subtitle,
                 );
 
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);

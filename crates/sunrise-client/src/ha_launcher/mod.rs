@@ -83,6 +83,9 @@ pub mod game;
 /// names: ZenLauncher's touch controls, their editor, its theme and its keyboard came over as
 /// `android_controls`, `android_control_ui`, `android_control_theme` and
 /// `android_control_keyboard`.
+/// ZenLauncher's icon as raw RGBA, for the launcher's hero (`tools/zenlauncher_hero.py`).
+pub mod zen_hero;
+
 pub mod client {
     pub use super::{content_files, skin_head};
     pub use sunrise_client::android_control_keyboard as osk;

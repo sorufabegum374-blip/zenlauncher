@@ -51,3 +51,4 @@
 # Visual Studio editor state.
 .vs/
 /.android-patch/
+/target

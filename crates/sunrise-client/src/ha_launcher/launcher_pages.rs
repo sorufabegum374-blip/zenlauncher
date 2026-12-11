@@ -1454,7 +1454,10 @@ impl Launcher {
                     .then_some("")
                     .unwrap_or_else(|| self.catalog.config.name.trim());
                 let (greet, sub) = if greeting_name.is_empty() {
-                    ("Welcome back".to_owned(), "Everything is ready to play.")
+                    (
+                        "Welcome back".to_owned(),
+                        "Everything is ready to play.".to_owned(),
+                    )
                 } else {
                     (
                         format!(

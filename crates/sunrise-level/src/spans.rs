@@ -635,12 +635,24 @@ pub mod startup {
         static THREAD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     }
 
+    /// ZenLauncher: a trace path for a host that cannot set `SUNRISE_STARTUP_TRACE`
+    /// (a phone's launcher), set before [`init`]. The variable wins when both are given.
+    static PATH: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+    /// ZenLauncher: write the trace to `path` when the variable names none: ignored once
+    /// [`init`] has opened the sink.
+    pub fn set_path(path: std::path::PathBuf) {
+        let _ = PATH.set(path);
+    }
+
     /// Opens the trace named by `SUNRISE_STARTUP_TRACE`, timed from `origin`
     /// (the process's start). Call once, first thing.
     pub fn init(origin: Instant) {
         ORIGIN.get_or_init(|| origin);
         let sink = SINK.get_or_init(|| {
-            let path = std::env::var_os("SUNRISE_STARTUP_TRACE")?;
+            let path = std::env::var_os("SUNRISE_STARTUP_TRACE")
+                .map(std::path::PathBuf::from)
+                .or_else(|| PATH.get().cloned())?;
             std::fs::File::create(&path).ok().map(Mutex::new)
         });
         ON.store(sink.is_some(), Ordering::Relaxed);

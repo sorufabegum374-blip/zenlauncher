@@ -170,6 +170,15 @@ pub fn start(
     sunrise_hooks::engine::seal();
     // The text crates ship (`sunrise_hooks::lang`), loaded with the game's own languages.
     sunrise_game_data::lang::install_crate_files(sunrise_hooks::lang::engine::all());
+    // ZenLauncher: the start's timeline, written for the player's own report. Upstream only
+    // writes it when `SUNRISE_STARTUP_TRACE` names a file, which a phone cannot set; the
+    // launcher cannot measure what it cannot see either, and the local file costs one open and
+    // then one line per named step. `zenlauncher.startupTrace` in `sunrise.txt` turns it off.
+    if sunrise_client::android_control_theme::startup_trace_enabled(&launch.context.home) {
+        sunrise_level::spans::startup::set_path(
+            launch.context.home.join("zenlauncher-startup-trace.json"),
+        );
+    }
     sunrise_level::spans::startup::init(std::time::Instant::now());
     logging::set_game_home(
         launch.context.home.clone(),

@@ -101,6 +101,17 @@ pub fn preference(dir: &Path, key: &str) -> Option<String> {
     })
 }
 
+/// Whether the game should write its start's timeline (`zenlauncher-startup-trace.json`):
+/// `zenlauncher.startupTrace` in `sunrise.txt`, on unless the player turns it off. The trace is
+/// what turns "it loads slowly" into a named step with microseconds beside it, and a phone has
+/// no shell to set the environment variable upstream uses.
+pub fn startup_trace_enabled(dir: &Path) -> bool {
+    match preference(dir, "zenlauncher.startupTrace") {
+        Some(v) => v != "false",
+        None => true,
+    }
+}
+
 /// Whether the launcher asked the game to show its frame rate (`zenlauncher.showFps:true` in
 /// `sunrise.txt`). The game's debug overlay is the only thing that draws an FPS number, and its
 /// master switch is `ClientState::debug`, which only F3 and a controller could reach: neither

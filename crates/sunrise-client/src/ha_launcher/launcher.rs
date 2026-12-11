@@ -852,6 +852,46 @@ pub(super) fn write_ultra_game_options(catalog: &Catalog, home: &std::path::Path
     settings.chunk_fade = 0.0;
     settings.view_bobbing = false;
     let _ = settings.save(&path);
+    // Blast Edition: far terrain drawn coarser rather than not at all, and the leaf and entity
+    // culling the performance preset already offers, since a phone's limit is the fill rate, not
+    // the draw calls. Values the player changed by hand are kept: only a key not yet written is
+    // set, and any value already in the file wins (the graphics store owns `sunrise-graphics.txt`).
+    if catalog.config.blast_mode {
+        let graphics = game.join("sunrise-graphics.txt");
+        let existing = std::fs::read_to_string(&graphics).unwrap_or_default();
+        let has_key = |key: &str| {
+            existing
+                .lines()
+                .any(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == key))
+        };
+        let mut wrote = String::new();
+        let mut add = |key: &str, value: &str| {
+            if !has_key(key) {
+                wrote.push_str(&format!("{key}={value}\n"));
+            }
+        };
+        // Far terrain: 64 chunks of low-detail terrain is what a 2 GB phone renders for free;
+        // "Reduced" coarsens it further, which is invisible past this distance.
+        add("lodDistance", "64");
+        add("farDetail", "reduced");
+        add("caveCulling", "true");
+        add("entityCulling", "auto");
+        add("particleCulling", "auto");
+        if !wrote.is_empty() {
+            use std::io::Write as _;
+            let opened = std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&graphics);
+            if let Ok(mut file) = opened {
+                // A file whose last line has no newline would otherwise glue its key to ours.
+                if !existing.is_empty() && !existing.ends_with('\n') {
+                    let _ = writeln!(file);
+                }
+                let _ = file.write_all(wrote.as_bytes());
+            }
+        }
+    }
     // The frame rate in the corner from the moment the world loads (the "performance" debug
     // profile makes "fps" alwaysOn; the launcher's own FPS toggle is alwaysOff upstream).
     let profile = game.join("debug-profile.json");

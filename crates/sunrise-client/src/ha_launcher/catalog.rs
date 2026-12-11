@@ -118,6 +118,10 @@ pub struct Config {
     /// rate so the gain is visible (`launcher.rs::write_ultra_game_options`).
     #[serde(default)]
     pub ultra_mode: bool,
+    /// ZenLauncher Blast Edition: Ultra's preset plus the far-terrain and culling keys a phone
+    /// actually feels. Off unless the player turns it on.
+    #[serde(default)]
+    pub blast_mode: bool,
     #[serde(default)]
     pub battery_perf_mode: bool,
     #[serde(default)]

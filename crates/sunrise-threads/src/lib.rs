@@ -46,9 +46,23 @@ pub const GAME_THREAD_STACK_BYTES: usize = 8 * 1024 * 1024;
 /// than a run should take; a value that isn't a positive number is ignored.
 /// Each pool keeps its own share of the count (the streaming pool all but one,
 /// far decoration a third of it).
+/// The process's worker count, resolved once by [`worker_count`] or set by
+/// [`request_worker_count`].
+static WORKER_COUNT: OnceLock<usize> = OnceLock::new();
+
+/// ZenLauncher: the host's own choice of worker count, made before any pool exists. A phone's
+/// big.LITTLE chip reports every core, and `available_parallelism` cannot tell its little half
+/// from its big half: a worker on a little core is slow enough to hold the render and server
+/// threads waiting, and it heats the cluster that then throttles the big cores with it. Set
+/// only where the host knows better (the Android start, `sunrise-client/src/entry.rs`); the
+/// first answer wins, and `SUNRISE_WORKER_THREADS` keeps priority for a player who set it,
+/// because [`worker_count`] reads that first.
+pub fn request_worker_count(cores: usize) {
+    let _ = WORKER_COUNT.set(cores.max(1));
+}
+
 pub fn worker_count() -> usize {
-    static COUNT: OnceLock<usize> = OnceLock::new();
-    *COUNT.get_or_init(|| {
+    *WORKER_COUNT.get_or_init(|| {
         parse_worker_count(std::env::var("SUNRISE_WORKER_THREADS").ok())
             .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
     })

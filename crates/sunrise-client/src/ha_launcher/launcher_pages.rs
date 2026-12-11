@@ -340,6 +340,8 @@ pub(super) enum Action {
     ToggleSuperPerf,
     /// ZenLauncher's Ultra: the fastest preset, and the one that shows the frame rate.
     ToggleUltra,
+    /// ZenLauncher Blast Edition: Ultra plus the far-terrain and culling keys.
+    ToggleBlast,
     ToggleBatteryPerf,
     ToggleMaxFpsMode,
     ToggleFastChunkUpload,
@@ -1184,11 +1186,22 @@ impl Launcher {
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
         ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "ZenLauncher");
-        let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
+        // The edition, in the accent, on the line under the name: "ZenLauncher" alone does not
+        // say which build this is, and the version beside it is the engine's.
+        ui.text(Face::SemiBold, 11.0, 54.0, 30.0, my3_accent(), "BLAST");
+        // The version follows the word. Its advance is measured, not guessed: a magic offset
+        // would drift with the font.
+        let version_x = 54.0 + ui.text_advance(Face::SemiBold, 11.0, "BLAST") + 6.0;
+        let fitted_version = ui.fit_text(
+            Face::Regular,
+            11.0,
+            &self.app_version,
+            (brand_w - (version_x - 54.0)).max(24.0),
+        );
         ui.text(
             Face::Regular,
             11.0,
-            54.0,
+            version_x,
             30.0,
             my3_muted(),
             &fitted_version,
@@ -5191,12 +5204,14 @@ impl Launcher {
             }
             SettingsCategory::Experimental => {
                 let c = &self.catalog.config;
-                let count = 9;
+                let count = 11;
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
 
-                let active_mode_badge = if c.super_perf_mode {
+                let active_mode_badge = if c.blast_mode {
+                    "Blast Edition"
+                } else if c.super_perf_mode {
                     "Super Perf Active"
                 } else if c.battery_perf_mode {
                     "Battery Saver Active"
@@ -5234,7 +5249,7 @@ impl Launcher {
                     }
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 10] = [
+                let rows: [(&str, &str, SettingControl<'_>); 11] = [
                     (
                         "PERFORMANCE PROFILES & GPU PIPELINE",
                         "Hardware-tuned presets for Mali-G52 / Adreno GPUs and high-refresh displays",
@@ -5244,6 +5259,11 @@ impl Launcher {
                         "Ultra Mode (ZenLauncher)",
                         "Fast preset, 8-section view, no blur/clouds/shadows, uncapped frames, FPS readout on",
                         SettingControl::Toggle(c.ultra_mode, Action::ToggleUltra),
+                    ),
+                    (
+                        "Blast Edition mode",
+                        "Ultra plus far terrain at 64 chunks, cave/entity/particle culling; keys stay yours",
+                        SettingControl::Toggle(c.blast_mode, Action::ToggleBlast),
                     ),
                     (
                         "Super Performance Mode",
@@ -5640,6 +5660,26 @@ impl Launcher {
                     "Ultra Mode enabled: fastest preset, 8-section view, uncapped frames, FPS counter on."
                 } else {
                     "Ultra Mode disabled."
+                }
+                .into();
+            }
+            Some(Action::ToggleBlast) => {
+                self.catalog.config.blast_mode = !self.catalog.config.blast_mode;
+                if self.catalog.config.blast_mode {
+                    // Blast is Ultra's preset and more, so the modes it supersedes turn off
+                    // together and the badge says one thing.
+                    self.catalog.config.ultra_mode = true;
+                    self.catalog.config.battery_perf_mode = false;
+                    self.catalog.config.max_fps_mode = true;
+                }
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                let game_home = self.catalog.config.game_home(&self.home);
+                crate::ha_launcher::client::ui_theme::set_show_fps(&game_home, true);
+                self.catalog.status = if self.catalog.config.blast_mode {
+                    "Blast Edition mode on: Ultra's preset, 64 chunks of far terrain, culling on."
+                } else {
+                    "Blast Edition mode off."
                 }
                 .into();
             }

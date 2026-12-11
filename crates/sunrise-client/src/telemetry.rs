@@ -96,7 +96,10 @@ pub struct Session {
 /// Sets `key:ms` in `text`, keeping every other line: the load-time file is written twice (the
 /// title, then the world), and each write must leave the other's number alone.
 fn set_line(text: &mut String, key: &str, ms: u32) {
-    let matches = |l: &str| l.split_once(':').is_some_and(|(k, _)| k.trim() == key);
+    let matches = |l: &str| match l.split_once(':') {
+        Some((k, _)) => k.trim() == key,
+        None => false,
+    };
     if text.lines().any(matches) {
         let mut lines: Vec<String> = text
             .lines()

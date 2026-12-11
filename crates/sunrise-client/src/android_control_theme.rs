@@ -116,9 +116,9 @@ pub fn set_show_fps(dir: &Path, on: bool) {
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let keep: Vec<&str> = text
         .lines()
-        .filter(|l| {
-            l.split_once(':')
-                .is_none_or(|(k, _)| k.trim() != "zenlauncher.showFps")
+        .filter(|l| match l.split_once(':') {
+            Some((k, _)) => k.trim() != "zenlauncher.showFps",
+            None => true,
         })
         .collect();
     let mut out = keep.join("\n");
@@ -934,6 +934,30 @@ impl<'a> Ui<'a> {
             cursor.1 * ui.scale / ui.density,
         );
         ui
+    }
+
+    /// How wide `text` is in dp at `face` and `size`: the same measurement [`Self::fit_text`]
+    /// uses, for a caller that has to place something after it.
+    pub fn text_advance(&self, face: Face, size: f32, text: &str) -> f32 {
+        if text.is_empty() {
+            return 0.0;
+        }
+        let px = (size * self.density * 4.0).round() / 4.0;
+        with_cache(self.atlas, |cache| {
+            let font = cache.fonts.face(face);
+            let scaled = font.as_scaled(cache.fonts.scale(face, px));
+            let mut total = 0.0;
+            let mut prev = None;
+            for ch in text.chars() {
+                let id = font.glyph_id(ch);
+                if let Some(p) = prev {
+                    total += scaled.kern(p, id);
+                }
+                total += scaled.h_advance(id);
+                prev = Some(id);
+            }
+            total / self.density
+        })
     }
 
     pub fn fit_text(&self, face: Face, size: f32, text: &str, width: f32) -> String {
@@ -1836,7 +1860,11 @@ impl<'a> Ui<'a> {
     /// Draws the procedural crisp vector Sunrise `H` mark centered at `(cx, cy)` in `size x size` dp:
     /// left pillar sliding up, right pillar sliding down, and tilted sunrise bridge sweeping across
     /// with a subtle accent glow ring.
-    pub fn draw_animated_sunrise_mark(
+    /// ZenLauncher's mark, drawn in three strokes that land in order: the top bar, the diagonal
+    /// (swept with dots, so it reads as a pen stroke), then the bottom bar, inside a ring that
+    /// opens out of nothing. The same geometry as the app icon
+    /// (`packaging/icons/hicolor/128x128/apps/zenlauncher.png`), so the icon and the splash match.
+    pub fn draw_animated_zen_mark(
         &mut self,
         cx: f32,
         cy: f32,
@@ -1849,103 +1877,99 @@ impl<'a> Ui<'a> {
             return;
         }
         let theme = active_theme();
+
+        // The ring: fades in and breathes, a little larger than the mark.
         let ring_t = motion::ease_out_cubic((elapsed / 0.55).clamp(0.0, 1.0));
-        let ring_r = size * (0.56 + 0.08 * ring_t);
-        self.rounded(
-            cx - ring_r,
-            cy - ring_r,
-            ring_r * 2.0,
-            ring_r * 2.0,
-            ring_r * 0.36,
-            color::with_alpha(theme.accent, 0.14 * ring_t * a),
-        );
+        let ring_r = size * (0.52 + 0.06 * ring_t);
         self.stroke_rounded(
             cx - ring_r,
             cy - ring_r,
             ring_r * 2.0,
             ring_r * 2.0,
-            ring_r * 0.36,
-            1.5,
-            color::with_alpha(theme.accent, 0.38 * ring_t * a),
+            ring_r * 0.5,
+            2.0,
+            color::with_alpha(theme.accent, 0.55 * ring_t * a),
         );
-
-        let plate_r = size * 0.46;
+        // Its halo, so the mark sits in light rather than on a flat page.
         self.rounded(
-            cx - plate_r,
-            cy - plate_r,
-            plate_r * 2.0,
-            plate_r * 2.0,
-            plate_r * 0.32,
-            color::with_alpha(theme.surface, 0.94 * a),
-        );
-        self.stroke_rounded(
-            cx - plate_r,
-            cy - plate_r,
-            plate_r * 2.0,
-            plate_r * 2.0,
-            plate_r * 0.32,
-            1.4,
-            color::with_alpha(theme.border_strong, 0.85 * a),
+            cx - ring_r * 0.92,
+            cy - ring_r * 0.92,
+            ring_r * 1.84,
+            ring_r * 1.84,
+            ring_r * 0.46,
+            color::with_alpha(theme.accent, 0.06 * ring_t * a),
         );
 
-        let t_left = motion::ease_out_quint((elapsed / 0.42).clamp(0.0, 1.0));
-        let t_right = motion::ease_out_quint(((elapsed - 0.08).max(0.0) / 0.42).clamp(0.0, 1.0));
-        let t_bridge = motion::spring_spatial(((elapsed - 0.16).max(0.0) / 0.48).clamp(0.0, 1.0));
+        // The Z: three strokes, each landing after the last.
+        let bar_w = size * 0.56;
+        let bar_h = (size * 0.115).max(4.0);
+        let sk = bar_h * 0.5;
+        let top_t = motion::ease_out_quint((elapsed / 0.38).clamp(0.0, 1.0));
+        let diag_t = motion::ease_out_quint(((elapsed - 0.14).max(0.0) / 0.46).clamp(0.0, 1.0));
+        let bot_t = motion::ease_out_quint(((elapsed - 0.34).max(0.0) / 0.38).clamp(0.0, 1.0));
 
-        let bar_w = (size * 0.135).max(3.0);
-        let bar_h = (size * 0.56).max(10.0);
-        let bar_r = bar_w * 0.5;
-        let offset_x = size * 0.185;
+        let top_y = cy - size * 0.235;
+        let bot_y = cy + size * 0.235 - bar_h;
 
-        // Left pillar sliding up into place
-        let left_slide = (1.0 - t_left) * (size * 0.24);
-        self.rounded(
-            cx - offset_x - bar_w * 0.5,
-            cy - bar_h * 0.5 + left_slide,
-            bar_w,
-            bar_h,
-            bar_r,
-            color::with_alpha(theme.text_primary, t_left * a),
-        );
-
-        // Right pillar sliding down into place
-        let right_slide = -(1.0 - t_right) * (size * 0.24);
-        self.rounded(
-            cx + offset_x - bar_w * 0.5,
-            cy - bar_h * 0.5 + right_slide,
-            bar_w,
-            bar_h,
-            bar_r,
-            color::with_alpha(theme.accent, t_right * a),
-        );
-
-        // Tilted sunrise bridge sweeping across from left pillar to right pillar
-        if t_bridge > 0.02 {
-            let x0 = cx - offset_x;
-            let y0 = cy + size * 0.065;
-            let x1 = cx + offset_x;
-            let y1 = cy - size * 0.065;
-            let steps = 15usize;
-            let active_steps = ((steps as f32 * t_bridge).ceil() as usize).clamp(1, steps);
-            let dot_d = (bar_w * 0.92).max(2.5);
-            for i in 0..active_steps {
-                let f = i as f32 / (steps.saturating_sub(1).max(1) as f32);
-                let px = x0 + (x1 - x0) * f;
-                let py = y0 + (y1 - y0) * f;
+        // The top bar grows from the centre out, drawn as the row of dots it is made of, so the
+        // growth is smooth at any width.
+        let dot = (bar_h * 0.62).max(2.5);
+        if top_t > 0.02 {
+            let grown = bar_w * top_t;
+            let steps = ((grown / (dot * 0.72)).ceil() as usize).max(1);
+            for i in 0..steps {
+                let f = (i as f32 + 0.5) / steps as f32;
+                let x = cx - grown * 0.5 + grown * f;
                 self.rounded(
-                    px - dot_d * 0.5,
-                    py - dot_d * 0.5,
-                    dot_d,
-                    dot_d,
-                    dot_d * 0.5,
-                    color::with_alpha(theme.accent, t_bridge * a),
+                    x - dot * 0.5,
+                    top_y,
+                    dot,
+                    bar_h,
+                    dot * 0.3,
+                    color::with_alpha(theme.accent, 0.95 * a),
+                );
+            }
+        }
+        // The diagonal, swept corner to corner.
+        if diag_t > 0.02 {
+            let x0 = cx + bar_w * 0.5 - sk;
+            let y0 = top_y + bar_h - bar_h * 0.5;
+            let x1 = cx - bar_w * 0.5 + sk;
+            let y1 = bot_y + bar_h * 0.5;
+            let steps = 13usize;
+            let active = ((steps as f32 * diag_t).ceil() as usize).clamp(1, steps);
+            for i in 0..active {
+                let f = i as f32 / (steps - 1) as f32;
+                let x = x0 + (x1 - x0) * f;
+                let y = y0 + (y1 - y0) * f;
+                self.rounded(
+                    x - dot * 0.5,
+                    y - dot * 0.5,
+                    dot,
+                    dot,
+                    dot * 0.35,
+                    color::with_alpha(theme.accent, 0.95 * a),
+                );
+            }
+        }
+        if bot_t > 0.02 {
+            let grown = bar_w * bot_t;
+            let steps = ((grown / (dot * 0.72)).ceil() as usize).max(1);
+            for i in 0..steps {
+                let f = (i as f32 + 0.5) / steps as f32;
+                let x = cx - grown * 0.5 + grown * f;
+                self.rounded(
+                    x - dot * 0.5,
+                    bot_y,
+                    dot,
+                    bar_h,
+                    dot * 0.3,
+                    color::with_alpha(ZEN_ACCENT_HI, 0.95 * a),
                 );
             }
         }
     }
 
-    /// Renders a clean, modern, minimal animated Sunrise intro screen centered on the
-    /// procedural Sunrise `H` logo with real initialization progress and smooth cross-dissolve.
     pub fn draw_sunrise_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
         let real_prog = loading_progress.clamp(0.0, 1.0);
         let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
@@ -1969,7 +1993,7 @@ impl<'a> Ui<'a> {
         let cx = w * 0.5;
         let cy = (h * 0.37).clamp(110.0, h - 150.0);
         let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_sunrise_mark(cx, cy, mark_size, elapsed, dissolve);
+        self.draw_animated_zen_mark(cx, cy, mark_size, elapsed, dissolve);
 
         let title_t =
             motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
@@ -1982,7 +2006,7 @@ impl<'a> Ui<'a> {
                 cx,
                 title_y,
                 color::with_alpha(theme.text_primary, title_t),
-                "STARLING",
+                "ZENLAUNCHER",
             );
             let sub_y = title_y + 32.0;
             self.text_centered(
@@ -1991,7 +2015,7 @@ impl<'a> Ui<'a> {
                 cx,
                 sub_y,
                 color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
+                "FAST  •  LIGHT  •  YOURS",
             );
 
             // Real initialization progress indicator

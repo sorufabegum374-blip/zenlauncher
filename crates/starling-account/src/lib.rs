@@ -1,13 +1,13 @@
-//! Microsoft account sign-in inside ZenLauncher: the OAuth device-code flow, then Xbox Live,
-//! XSTS and the Minecraft services, the game ownership check and the profile. It follows
-//! Horizon's launcher (`launcher/src/account.rs`), which signs in for the desktop game and hands
-//! it a session file; here the game keeps the session itself.
+//! Microsoft account sign-in inside the game, for Starling (a phone has no launcher): the OAuth
+//! device-code flow, then Xbox Live, XSTS and the Minecraft services, the game ownership check
+//! and the profile. It follows Sunrise's launcher (`launcher/src/account.rs`), which signs in
+//! for the desktop game and hands it a session file; here the game keeps the session itself.
 //!
-//! ZenLauncher requires its own Azure public-client application approved for `XboxLive.signin`
-//! and `offline_access`, personal accounts (the `consumers` endpoint). Secrets (the Microsoft
-//! refresh token, the Minecraft access token) go to a [`SecretStore`] the game provides: on
-//! Android, one sealed by the Android Keystore. `accounts.json` keeps only names and UUIDs.
-//! Tokens never reach logs, errors or output, and no server of ours is in between.
+//! The Azure app is Starling's, approved by Mojang for these scopes only: `XboxLive.signin` and
+//! `offline_access`, personal accounts (the `consumers` endpoint). Secrets (the Microsoft refresh
+//! token, the Minecraft access token) go to a [`SecretStore`] the game provides: on Android, one
+//! sealed by the Android Keystore. `accounts.json` keeps only names and UUIDs. Tokens never reach
+//! logs, errors or output, and no server of ours is in between.
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -24,6 +24,32 @@ pub use profiles::{
     remove_profile_if, select_profile, select_profile_if, valid_offline_name,
 };
 
+/// Whether this build lets a player in without a Microsoft account that owns the game: offline
+/// profiles and Ely.by accounts. Starling's own release has them; the one under Sunrise plays
+/// online only, built with `STARLING_ONLINE=1` (build_apk.py `--online`). An environment variable
+/// and not a Cargo feature, so the game's crates keep their symbol names (`-C metadata`) and a mod
+/// store library built against one build loads in the other.
+pub const OFFLINE: bool = !online_build();
+
+/// `STARLING_ONLINE` is `1` as the crate builds (bytes: a constant can't compare `str`s).
+const fn online_build() -> bool {
+    match option_env!("STARLING_ONLINE") {
+        Some(value) => {
+            let bytes = value.as_bytes();
+            bytes.len() == 1 && bytes[0] == b'1'
+        }
+        None => false,
+    }
+}
+
+/// Why an offline profile or an Ely.by account is refused: the build plays online only.
+pub const ONLINE_ONLY: &str = "starling.account.error.online_only";
+
+/// Whether this build plays with `account`: in the online build, only a Microsoft account.
+pub fn allowed(account: &Account) -> bool {
+    OFFLINE || account.provider == Provider::Microsoft
+}
+
 static ACCOUNT_LOCK: Mutex<()> = Mutex::new(());
 fn account_lock() -> std::sync::MutexGuard<'static, ()> {
     ACCOUNT_LOCK
@@ -31,29 +57,21 @@ fn account_lock() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Starling's historical Azure app ID, retained only for source compatibility.
-/// ZenLauncher releases must set their own `ZENLAUNCHER_MSA_CLIENT_ID`; this ID is
-/// not used as a fallback because Azure app registrations are owner-specific.
+/// Starling's Azure app (a public client: its ID is no secret).
 pub const CLIENT_ID: &str = "f2719b6f-5617-4631-b2d7-a21defa191fc";
-/// The only scopes a ZenLauncher Azure app should request.
+/// The only scopes the app was approved for.
 const SCOPE: &str = "XboxLive.signin offline_access";
 const SIGN_IN_AGAIN: &str = "Your Microsoft sign-in expired. Sign in again.";
 /// The Minecraft token is renewed when it has less than this left.
 const RENEW_BEFORE: u64 = 3600;
 
-/// ZenLauncher's Azure public-client ID. A release build embeds the value supplied to
-/// `build_apk.py`; `ZENLAUNCHER_MSA_CLIENT_ID` at runtime is useful for tests. The historical
-/// `STARLING_MSA_CLIENT_ID` override remains for development, but no owner's app ID is a default.
+/// The Azure app: `STARLING_MSA_CLIENT_ID` overrides Starling's own (a test app); empty means
+/// none.
 pub fn client_id() -> Option<String> {
-    for key in ["ZENLAUNCHER_MSA_CLIENT_ID", "STARLING_MSA_CLIENT_ID"] {
-        if let Ok(id) = std::env::var(key) {
-            return Some(id.trim().to_owned()).filter(|id| !id.is_empty());
-        }
+    match std::env::var("STARLING_MSA_CLIENT_ID") {
+        Ok(id) => Some(id.trim().to_owned()).filter(|id| !id.is_empty()),
+        Err(_) => Some(CLIENT_ID.to_owned()),
     }
-    option_env!("ZENLAUNCHER_MSA_CLIENT_ID")
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned)
 }
 
 /// Where the requests go: the real services, or a mock in tests.
@@ -81,7 +99,7 @@ impl Endpoints {
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(20))
-        .user_agent(&format!("zenlauncher/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(&format!("starling/{}", env!("CARGO_PKG_VERSION")))
         .build()
 }
 
@@ -694,9 +712,14 @@ impl Accounts {
         std::fs::write(&part, text + "\n").map_err(|e| e.to_string())?;
         std::fs::rename(part, Self::path(dir)).map_err(|e| e.to_string())
     }
+    /// The account chosen, when this build plays with it ([`allowed`]): an Ely.by account chosen
+    /// in the offline build is not one in the online build.
     pub fn selected(&self) -> Option<&Account> {
         let uuid = self.selected.as_ref()?;
-        self.accounts.iter().find(|a| &a.key() == uuid)
+        self.accounts
+            .iter()
+            .find(|a| &a.key() == uuid)
+            .filter(|a| allowed(a))
     }
     /// Find an account by name (any case) or UUID (with or without dashes).
     pub fn find(&self, who: &str) -> Option<&Account> {

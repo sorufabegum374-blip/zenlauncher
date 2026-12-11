@@ -31,10 +31,10 @@
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Horizon Android, now part of Starling: the setup offers to bring its worlds and packs
-         over when it is installed (HorizonImport), which Android 11 and up only tell an app that
+         over when it is installed (SunriseImport), which Android 11 and up only tell an app that
          names it here. -->
     <queries>
-        <package android:name="dev.horizon.android" />
+        <package android:name="dev.sunrise.android" />
     </queries>
     <application
         android:label="@LABEL@"
@@ -46,14 +46,15 @@
         android:extractNativeLibs="true">
         <!-- A task of its own, out of the recents: the game's task stays the game's. -->
         <activity
-            android:name="dev.zenlauncher.android.LauncherActivity"
+            android:name="io.github.juanluci.starling.LauncherActivity"
             android:exported="true"
             android:process=":launcher"
             android:taskAffinity="@APPLICATION_ID@.launcher"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <!-- Packs, worlds, shader packs, mods and prepared resources as .zip, opened with
+            <!-- Packs, worlds, shader packs, mods and prepared resources as .zip, and other
+                 launchers' touch layouts as .json (Zalith Launcher 2, MojoLauncher), opened with
                  or shared to Starling. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -63,9 +64,10 @@
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
             </intent-filter>
             <!-- Starling's own extension (.starling: any of them, told apart by what it holds),
-                 Horizon's mods (.hmod) and GPU driver packages (.adpkg), by name as Bedrock does
+                 Sunrise's mods (.smod) and GPU driver packages (.adpkg), by name as Bedrock does
                  .mcpack: a file manager that does not know them offers the apps that do. The extra
                  patterns let the path hold dots before the name. -->
             <intent-filter>
@@ -78,9 +80,9 @@
                 <data android:pathPattern=".*\\.starling" />
                 <data android:pathPattern=".*\\..*\\.starling" />
                 <data android:pathPattern=".*\\..*\\..*\\.starling" />
-                <data android:pathPattern=".*\\.hmod" />
-                <data android:pathPattern=".*\\..*\\.hmod" />
-                <data android:pathPattern=".*\\..*\\..*\\.hmod" />
+                <data android:pathPattern=".*\\.smod" />
+                <data android:pathPattern=".*\\..*\\.smod" />
+                <data android:pathPattern=".*\\..*\\..*\\.smod" />
                 <data android:pathPattern=".*\\.hnmod" />
                 <data android:pathPattern=".*\\..*\\.hnmod" />
                 <data android:pathPattern=".*\\..*\\..*\\.hnmod" />
@@ -95,11 +97,12 @@
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/json" />
             </intent-filter>
         </activity>
         <!-- Keep the 0.2.3 home-screen component, but route before native loading. -->
-        <activity-alias android:name="dev.zenlauncher.android.StarlingActivity"
-            android:targetActivity="dev.zenlauncher.android.LauncherActivity"
+        <activity-alias android:name="io.github.juanluci.starling.StarlingActivity"
+            android:targetActivity="io.github.juanluci.starling.LauncherActivity"
             android:exported="true">
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
@@ -108,29 +111,29 @@
             </intent-filter>
         </activity-alias>
         <activity
-            android:name="dev.zenlauncher.android.GameActivity"
+            android:name="io.github.juanluci.starling.GameActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:resizeableActivity="false"
-            android:theme="@style/ZenLauncher.Game"
+            android:theme="@style/Starling.Game"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|density|screenSize|smallestScreenSize|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender">
-            <meta-data android:name="android.app.lib_name" android:value="horizon_android" />
+            <meta-data android:name="android.app.lib_name" android:value="sunrise_android" />
             <!-- Hands over to a build with native mods when the activity loaded one
                  (android_lib.rs). -->
             <meta-data android:name="android.app.func_name" android:value="starling_on_create" />
 
         </activity>
-        <activity android:name="dev.zenlauncher.android.DiagnosticsActivity"
+        <activity android:name="io.github.juanluci.starling.DiagnosticsActivity"
             android:exported="true" android:process=":diagnostics"
-            android:theme="@style/ZenLauncher.Game" android:hardwareAccelerated="false" />
+            android:theme="@style/Starling.Game" android:hardwareAccelerated="false" />
         <service
-            android:name="dev.zenlauncher.android.WorkService"
+            android:name="io.github.juanluci.starling.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <!-- The downloaded update, for the installer only (UpdateProvider). -->
         <provider
-            android:name="dev.zenlauncher.android.UpdateProvider"
+            android:name="io.github.juanluci.starling.UpdateProvider"
             android:authorities="@APPLICATION_ID@.updates"
             android:exported="false"
             android:grantUriPermissions="true" />
@@ -138,7 +141,7 @@
              bind. In a process of its own: the game ends its process with its activity, which
              would cut a copy short. -->
         <provider
-            android:name="dev.zenlauncher.android.GameFolderProvider"
+            android:name="io.github.juanluci.starling.GameFolderProvider"
             android:authorities="@APPLICATION_ID@.documents"
             android:exported="true"
             android:process=":documents"

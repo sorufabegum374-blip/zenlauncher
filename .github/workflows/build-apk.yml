@@ -1,32 +1,21 @@
 name: Build ZenLauncher APK
 
-# Builds the ZenLauncher Android APK on GitHub's free runners (16 GB RAM),
-# so an Android-only user can get an installable APK without a PC.
+# ZenLauncher's own APK build, on a fork of Starling v0.9.2 (Sunrise).
 #
-# Notes:
-#   * Keep the repository public. The PolyForm Shield license allows free
-#     distribution of this fork, and requires the source stay public and free
-#     of charge; the output APK is not a secret either.
-#   * Microsoft sign-in stays disabled unless the MSA client ID is stored as
-#     a repository secret named ZENLAUNCHER_MSA_CLIENT_ID (Settings ->
-#     Secrets and variables -> Actions). Ely.by and offline profiles work
-#     without it.
-#   * The APK is signed with the locally generated debug key. For a real
-#     release, add ZENLAUNCHER_ANDROID_KEYSTORE (base64) plus
-#     ZENLAUNCHER_ANDROID_KEY_ALIAS / STORE_PASSWORD / KEY_PASSWORD secrets
-#     and wire them into the build env.
+# Kept deliberately close to Starling's .github/workflows/android.yml, because its
+# build is not just "cargo build": the arm64 release stages the game
+# (tools/prebuilt_game.py), builds the game and the mod API as dylibs
+# (tools/android_native_sdk.py) with RUSTFLAGS=-C prefer-dynamic, and uses the `fast`
+# cargo profile. Deviating here is how a build either fails or produces a slow app.
 #
-# Profile: the game itself is built with `fast` (a release with incremental
-# codegen: `optimised` code, cheap links), NOT `quick`. `quick` exists for
-# editing sessions - it optimises each of 256 codegen units separately with
-# LTO off - and an APK built with it runs noticeably slower than the shipped
-# Starling/Horizon builds, which use Fast/Release. See Cargo.toml's [profile.*]
-# table and packaging/android/native_build.sh (PROFILE:-fast).
+# Differences from Starling's: ZenLauncher's package (build_apk.py) and label, the
+# debug key (no secrets needed), both ABIs in one matrix, a 90-day artifact, and no
+# release publication (this is a fork; releases are made by hand from the artifact).
 
 on:
   workflow_dispatch:
   push:
-    branches: [ zenlauncher ]
+    branches: [ zenlauncher, zenlauncher-sunrise ]
 
 permissions:
   contents: read
@@ -39,56 +28,83 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        # arm64 for current phones, armv7 for 32-bit ones (a Galaxy A10 is armeabi-v7a).
-        abi: [arm64-v8a, armeabi-v7a]
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
     name: build (${{ matrix.abi }})
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # JDK 25 compiles/link-checks the original exporters; the build-tools supply d8/apksigner.
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
-      - name: Set up Rust 1.95.0
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.95.0
-          targets: aarch64-linux-android,armv7-linux-androideabi
-      - run: rustup component add rust-src
-
-      - name: Install cargo-ndk
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-ndk
-
-      # Setup the SDK with the tools this workflow itself needs. The action's own
-      # package list asks sdkmanager for the obsolete "tools" package, which no longer
-      # exists (`Warning: Failed to find package 'tools'` -> exit 1). The runner image
-      # already has ANDROID_HOME/cmdline-tools; only platform-tools is added here so
-      # packaging/android/build_apk.py finds adb, keytool and apksigner beside it.
+      # setup-android's own package list asks sdkmanager for the removed "tools"
+      # package (exit 1), so only platform-tools comes from it; the pinned
+      # build-tools, platform and NDK are installed below, as Starling's CI does.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
           cmdline-tools-version: latest
 
-      - name: Install pinned Android platform / build-tools / NDK
+      - name: Install the build-tools, platform and NDK build_apk.py pins
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install \
-            "platforms;android-36" \
-            "build-tools;35.0.0" \
-            "ndk;28.2.13676358"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
 
-      # `fast` = release optimisation with incremental codegen; this is the profile
-      # horizon's own measurement and shipping builds use. `quick` (the old value)
-      # is the editing profile and produces a visibly slower game.
-      - name: Build APK (${{ matrix.abi }})
+      - name: Install Rust for Android and cargo-ndk
+        run: |
+          # The Rust pins in tools/ci/rust-version, as Starling's CI uses; rust-src
+          # because build_apk.py builds the std with the game (its TLS_FLAGS).
+          bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target ${{ matrix.target }}
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      # The fast profile's 16 codegen units of the game's crate took more than a
+      # 16 GB runner, and the runner went: swap, then three units at a time.
+      - name: Make room for the build
+        run: |
+          sudo swapoff -a || true
+          where=/mnt size=20G
+          avail=$(df --output=avail -BG "$where" 2>/dev/null | tail -1 | tr -dc 0-9)
+          if [ "${avail:-0}" -lt 30 ]; then where=$RUNNER_TEMP size=10G; fi
+          sudo fallocate -l "$size" "$where/release.swap"
+          sudo chmod 600 "$where/release.swap"
+          sudo mkswap "$where/release.swap" > /dev/null
+          sudo swapon "$where/release.swap"
+          free -h
+          echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
+
+      # Compile v2 (Starling's own release path): the arm64 game is a set of Rust
+      # libraries, so a native mod plays from a library of its own beside them. The
+      # checkout becomes the staged copy, which build_apk.py then builds.
+      - name: The staged game (arm64)
+        if: matrix.abi == 'arm64-v8a'
+        run: |
+          staged=$(python3 tools/prebuilt_game.py stage "$RUNNER_TEMP/staging" --widen | tail -1)
+          rsync -a --delete --exclude .git --exclude target "$staged/" ./
+          ls functions.json internals.json loops.json
+
+      - name: The game and the mod API as dylibs (arm64)
+        if: matrix.abi == 'arm64-v8a'
+        run: python3 tools/android_native_sdk.py prepare
+
+      # The released APK uses `fast` (upstream's own choice: "fewer codegen units:
+      # a little quicker in game"); `quick` is its edit-loop profile.
+      - name: Build the APK (${{ matrix.abi }})
         env:
-          ZENLAUNCHER_MSA_CLIENT_ID: ${{ secrets.ZENLAUNCHER_MSA_CLIENT_ID }}
-        run: python3 packaging/android/build_apk.py --dev --profile fast --zip --abi ${{ matrix.abi }}
+          RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && '-C prefer-dynamic' || '' }}
+          ABI: ${{ matrix.abi }}
+          PROFILE: fast
+        run: python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -96,5 +112,4 @@ jobs:
           name: zenlauncher-dev-apk-${{ matrix.abi }}
           path: |
             target/android/*.apk
-            target/android/*.apk.zip
           retention-days: 90

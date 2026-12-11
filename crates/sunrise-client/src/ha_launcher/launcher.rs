@@ -132,9 +132,10 @@ impl Launcher {
         });
         // ZenLauncher's Ultra mode, before the first draw: the game's own options and the debug
         // profile are written here so the first launch of the mode is already its fast one.
-        // The launcher's own look, before the first draw: `entry.rs` calls the same for the
-        // game's process, which never runs this.
-        crate::entry::sunrise_look::give();
+        // The launcher's own look, before the first draw: `entry.rs` installs it for the game's
+        // process, which never runs this. Called through the widgets' own module, which this
+        // crate compiles as well as `sunrise-client-lib` (the game's subset).
+        crate::ha_launcher::client::ui_theme::install_zen_look();
         let mut catalog = Catalog::new(&home);
         if catalog.config.ultra_mode {
             write_ultra_game_options(&catalog, &home);

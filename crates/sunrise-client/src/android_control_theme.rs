@@ -16,6 +16,78 @@ use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 
+/// ZenLauncher's accent family: mint on a deep blue-black page. Sunrise's violet stays untouched in
+/// `sunrise-theme` (the game's own menus keep it); only the launcher's overlay look is set here.
+const ZEN_ACCENT: u32 = 0x2fd6a8;
+const ZEN_ACCENT_HI: u32 = 0x7cf0cf;
+const ZEN_PAGE: u32 = 0x080a10;
+const ZEN_INK: u32 = 0xf0f2f7;
+const ZEN_INK_SOFT: u32 = 0xc2c7d4;
+const ZEN_MUTED: u32 = 0x8d94a6;
+const ZEN_RULE: u32 = 0x1a1e29;
+/// On the accent's face: near-black reads 12:1 on the mint, where white reads 1.9:1.
+const ZEN_ON_ACCENT: u32 = 0x06110d;
+
+/// Give the launcher ZenLauncher's look: the colours, type scale and plates of every page it
+/// draws, installed into the engine's `menu_style` extension points (`docs/design-system.md`).
+/// Lives here, beside the widgets it styles, because this file is compiled by the launcher crate
+/// *and* by `sunrise-client-lib`, so it can be shared with the launcher's own entry point.
+pub fn install_zen_look() {
+    use sunrise_client_render::menu_style::{
+        Fonts, MenuStyle, OverlayColours, SettingsColours, Sizes,
+    };
+    let blocks = sunrise_client_gameplay::theme::BLOCKS_DARK;
+    let sizes = Sizes {
+        // A phone's scale: the design system's web sizes (11-14 dp) were measured at a desk's
+        // distance, and are cramped on a 6-inch screen at arm's length.
+        caption: 12.,
+        label: 14.,
+        ui: 15.,
+        body: 16.,
+        title: 26.,
+        display: 40.,
+        micro: 12.,
+        radius: 10.,
+        radius_plate: 14.,
+        control_large: 44.,
+    };
+    let _ = sunrise_client_render::menu_style::install(MenuStyle {
+        settings: SettingsColours {
+            page: ZEN_PAGE,
+            ink: ZEN_INK,
+            ink_soft: ZEN_INK_SOFT,
+            muted: ZEN_MUTED,
+            outline: blocks.outline,
+            accent: ZEN_ACCENT,
+            face: ZEN_ACCENT,
+            // The face's hover: the accent lifted toward white, so a button lights up rather
+            // than changing hue.
+            face_hover: ZEN_ACCENT_HI,
+            success: blocks.success,
+            warn: blocks.warn,
+            danger: blocks.danger,
+        },
+        overlay: OverlayColours {
+            page: ZEN_PAGE,
+            backdrop_muted: 0x9fa3ae,
+            ink: ZEN_INK,
+            ink_soft: ZEN_INK_SOFT,
+            rule: ZEN_RULE,
+            accent: ZEN_ACCENT,
+            on_accent: ZEN_ON_ACCENT,
+            lit: ZEN_ACCENT,
+            lit_edge: ZEN_ACCENT_HI,
+        },
+        sizes,
+        fonts: Some(Fonts {
+            regular: sunrise_client_gameplay::theme::fonts::GEIST_REGULAR,
+            medium: sunrise_client_gameplay::theme::fonts::GEIST_MEDIUM,
+            semibold: sunrise_client_gameplay::theme::fonts::GEIST_SEMIBOLD,
+            mono: sunrise_client_gameplay::theme::fonts::GEIST_MONO,
+        }),
+    });
+}
+
 /// A Sunrise-only preference from `sunrise.txt` beside `options.txt`
 /// (`key:value` lines), so vanilla's options file stays exactly as vanilla
 /// writes it.
@@ -2150,11 +2222,8 @@ impl ThemePreset {
     /// Returns `(bg_rgb, surface_rgb, accent_rgb, grad_start_rgb, grad_mid_rgb, grad_end_rgb, is_light)`
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
-            Self::ObsidianViolet => (
+            Self::ObsidianViolet | Self::Custom => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
-            ),
-            Self::Custom => (
-                0x070A12, 0x0E1522, 0x2FD6A8, 0x0A1526, 0x070C15, 0x04060B, false,
             ),
             Self::CyberCyan => (
                 0x0C131F, 0x152033, 0x38BDF8, 0x0D1B2E, 0x102942, 0x09101B, false,
@@ -2299,13 +2368,9 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            // ZenLauncher's own face - mint on a deep blue-black page, three flat stops that get
-            // darker toward the bottom so cards and the Play button sit on depth rather than a
-            // tint. The other presets keep Sunrise's colours; a player's saved hex values still
-            // win once they change anything.
-            preset: ThemePreset::Custom,
+            preset: ThemePreset::ObsidianViolet,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Gradient,
+            background_mode: BackgroundMode::Solid,
             custom_bg_hex: "#070A12".into(),
             custom_surface_hex: "#0E1522".into(),
             custom_accent_hex: "#2FD6A8".into(),
@@ -2422,7 +2487,7 @@ impl LauncherThemeConfig {
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#070A12".into();
+            self.custom_bg_hex = "#13111C".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
             self.custom_surface_hex = "#1D192B".into();
@@ -2480,7 +2545,7 @@ impl LauncherThemeConfig {
         if is_light && rgb_luminance(bg_rgb) < 0.45 {
             bg_rgb = blend_rgb(0xF3F1FA, def_acc, 0.06);
         } else if !is_light && rgb_luminance(bg_rgb) > 0.65 {
-            bg_rgb = 0x070A12;
+            bg_rgb = 0x13111C;
         }
 
         let mut accent_rgb = parse_hex_color(&self.custom_accent_hex).unwrap_or(def_acc);
@@ -2859,7 +2924,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#070A12");
+        assert_eq!(cfg.custom_bg_hex, "#13111C");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);

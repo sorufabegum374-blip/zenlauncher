@@ -465,7 +465,7 @@ pub(super) fn button_rounded(
     } else {
         15.0
     };
-    // A label ending in " v" opens a list (Horizon Android's convention): the "v" is drawn as a
+    // A label ending in " v" opens a list (ZenLauncher's convention): the "v" is drawn as a
     // chevron at the right, not as a letter after the text.
     let dropdown = label.strip_suffix(" v");
     let label = dropdown.unwrap_or(label);
@@ -5206,7 +5206,35 @@ impl Launcher {
                     "Balanced Default"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 9] = [
+                // The start's measured numbers, from the game's own timeline
+                // (`zenlauncher-loadtime.txt`, written by telemetry.rs). A phone has no shell, so
+                // this is the only place the player can read them.
+                let load_line = {
+                    let dir = self.catalog.game_home(&self.home);
+                    let text = std::fs::read_to_string(dir.join("zenlauncher-loadtime.txt"))
+                        .unwrap_or_default();
+                    let get = |key: &str| {
+                        text.lines().find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            (k.trim() == key)
+                                .then(|| v.trim().parse::<u32>().ok())
+                                .flatten()
+                        })
+                    };
+                    match (get("toTitleMs"), get("toWorldMs")) {
+                        (Some(t), Some(w)) => {
+                            format!(
+                                "{:.1}s menu / {:.1}s world",
+                                t as f32 / 1000.0,
+                                w as f32 / 1000.0
+                            )
+                        }
+                        (Some(t), None) => format!("{:.1}s to menu", t as f32 / 1000.0),
+                        _ => "play once".to_owned(),
+                    }
+                };
+
+                let rows: [(&str, &str, SettingControl<'_>); 10] = [
                     (
                         "PERFORMANCE PROFILES & GPU PIPELINE",
                         "Hardware-tuned presets for Mali-G52 / Adreno GPUs and high-refresh displays",
@@ -5214,7 +5242,7 @@ impl Launcher {
                     ),
                     (
                         "Ultra Mode (ZenLauncher)",
-                        "Fastest preset: low-latency frames, upload budget raised, and the FPS counter on",
+                        "Fast preset, 8-section view, no blur/clouds/shadows, uncapped frames, FPS readout on",
                         SettingControl::Toggle(c.ultra_mode, Action::ToggleUltra),
                     ),
                     (
@@ -5254,6 +5282,11 @@ impl Launcher {
                             c.experimental_leaf_culling,
                             Action::ToggleExperimentalLeaves,
                         ),
+                    ),
+                    (
+                        "Last start (measured by the game)",
+                        "Menu and world load, from the game's own timeline; it writes this after one play",
+                        SettingControl::SectionHeader(&load_line, Icon::Monitor),
                     ),
                 ];
 
@@ -5596,6 +5629,13 @@ impl Launcher {
                 );
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
+                // A phone has no F3: write the frame-rate request into the game's own folder, where
+                // `ClientState` reads it at startup (android_control_theme::prefers_show_fps).
+                let game_home = self.catalog.game_home(&self.home);
+                crate::ha_launcher::client::ui_theme::set_show_fps(
+                    &game_home,
+                    self.catalog.config.ultra_mode || self.catalog.config.super_perf_mode,
+                );
                 self.catalog.status = if self.catalog.config.ultra_mode {
                     "Ultra Mode enabled: fastest preset, 8-section view, uncapped frames, FPS counter on."
                 } else {
@@ -5615,6 +5655,11 @@ impl Launcher {
                 );
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
+                let game_home = self.catalog.game_home(&self.home);
+                crate::ha_launcher::client::ui_theme::set_show_fps(
+                    &game_home,
+                    self.catalog.config.ultra_mode || self.catalog.config.super_perf_mode,
+                );
                 self.catalog.status = if self.catalog.config.super_perf_mode {
                     "Super Performance Mode enabled: fast chunk culling, minimal particles & Vulkan batching."
                 } else {

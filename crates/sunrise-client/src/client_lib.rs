@@ -7,7 +7,7 @@
 #![deny(unsafe_code)]
 extern crate self as sunrise_client;
 pub mod accounts;
-// Starling: the Android hooks, Horizon Android 0.7.8's launcher, the diagnostics ZIP and the
+// Starling: the Android hooks, ZenLauncher 0.7.8's launcher, the diagnostics ZIP and the
 // performance lab, here below the game (sunrise-client-gameplay), which calls them. The start of
 // the process (`android_main`) stays in sunrise-client, above the game.
 #[cfg(target_os = "android")]

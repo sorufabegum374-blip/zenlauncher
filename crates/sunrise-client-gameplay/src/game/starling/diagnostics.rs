@@ -1,4 +1,4 @@
-//! Horizon Android's diagnostic reports, integrated with Starling's game settings.
+//! ZenLauncher's diagnostic reports, integrated with Starling's game settings.
 use serde_json::{Value, json};
 use std::sync::{
     Mutex, OnceLock,

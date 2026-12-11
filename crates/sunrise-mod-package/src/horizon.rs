@@ -1,5 +1,5 @@
-//! Starling: Horizon's packages on this game. Horizon's registry lists `.hmod` files whose
-//! manifest is `horizon-mod.toml` and whose native code names Horizon's crates; Sunrise, which
+//! Starling: ZenLauncher's packages on this game. ZenLauncher's registry lists `.hmod` files whose
+//! manifest is `horizon-mod.toml` and whose native code names ZenLauncher's crates; Sunrise, which
 //! this game is built on, reads `.smod` files with `sunrise-mod.toml` and has the same crates under
 //! its own names. A Horizon package becomes a Sunrise one here, once, as it is installed: the
 //! manifest takes its new name and its `[native]` pin its new key, and the Rust and Cargo files
@@ -7,10 +7,10 @@
 use std::io::{Read, Write};
 use std::path::Path;
 
-/// Horizon's manifest file.
+/// ZenLauncher's manifest file.
 pub const MANIFEST: &str = "horizon-mod.toml";
 
-/// In an adopted package: the SHA-256 of the file Horizon's registry lists, which Starling's mod
+/// In an adopted package: the SHA-256 of the file ZenLauncher's registry lists, which Starling's mod
 /// store names its library of the mod by (the adopted file's own bytes are this phone's alone).
 pub const ORIGIN: &str = "starling-origin.sha256";
 
@@ -31,7 +31,7 @@ const CRATES: [&str; 15] = [
     "render", "threads", "look", "optifine", "part",
 ];
 
-/// Whether the file at `path` is a Horizon package: a ZIP with Horizon's manifest and not
+/// Whether the file at `path` is a Horizon package: a ZIP with ZenLauncher's manifest and not
 /// Sunrise's.
 pub fn holds(path: &Path) -> bool {
     let Ok(file) = std::fs::File::open(path) else {

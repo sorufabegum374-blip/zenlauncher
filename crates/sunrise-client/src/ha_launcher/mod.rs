@@ -1,11 +1,11 @@
 // Adapted from Horizon Android 0.7.8 (tag v0.7.8, crates/sunrise-client/src/android_main.rs and
 // android/), written by Vasysik and the Horizon Android contributors (MIT). Copyright (c) 2026
 // Ludovic Marie and the Horizon contributors. See THIRD_PARTY_NOTICES.md and LICENSE.
-//! Horizon Android's launcher, drawn by the game's renderer before the game starts: Play with its
+//! ZenLauncher's launcher, drawn by the game's renderer before the game starts: Play with its
 //! instances, the mods, packs and shaders catalogs, what is installed (with the file manager), the
-//! settings and the wardrobe. The files are Horizon Android's own, with their paths pointed here:
+//! settings and the wardrobe. The files are ZenLauncher's own, with their paths pointed here:
 //! `crate::` is this module, `sunrise_client::` is [`client`], the game's library under the names
-//! Horizon Android knew it by.
+//! ZenLauncher knew it by.
 //!
 //! A process runs the launcher or the game, never both: winit's event loop is made once a process
 //! (`android::main`). Play keeps the chosen instance in `android-launcher.json` and starts the app
@@ -26,7 +26,7 @@ pub mod native_ime;
 pub mod platform;
 pub mod search_queue;
 pub mod shader_catalog;
-// Sunrise's desktop launcher's catalog search, downloads and skins, as Horizon Android shared them
+// Sunrise's desktop launcher's catalog search, downloads and skins, as ZenLauncher shared them
 // (launcher/src at v0.7.8).
 pub mod browser;
 pub mod port_net;
@@ -37,19 +37,19 @@ pub mod account;
 pub mod content_files;
 // The wardrobe's choice for Starling's game (own_skin).
 pub mod appearance;
-// The account's head on the header and the account pages (Horizon Android's game had it).
+// The account's head on the header and the account pages (ZenLauncher's game had it).
 pub mod skin_head;
-/// Horizon Android's documents provider told the launcher when the Files app changed a file;
+/// ZenLauncher's documents provider told the launcher when the Files app changed a file;
 /// Starling's (GameFolderProvider) is the system's, which tells it nothing.
 pub mod document_provider {
     pub fn take_changes() -> bool {
         false
     }
 }
-// The game's own, which Horizon Android's had beside these.
+// The game's own, which ZenLauncher's had beside these.
 
 /// Starling's diagnostics, the ZIP players attach to their reports (`crate::diagnostics`, as the
-/// game's Diagnostics exports it): kept in the app's private files, where Horizon Android named
+/// game's Diagnostics exports it): kept in the app's private files, where ZenLauncher named
 /// the launcher's folder.
 pub mod diagnostics {
     pub use crate::diagnostics::{heartbeat, record_error, redact};
@@ -76,11 +76,11 @@ pub mod performance {
         crate::performance::export(&sunrise_client::logging::private_home())
     }
 }
-// What its launcher drew with from Horizon Android's game, over Starling's boot renderer.
+// What its launcher drew with from ZenLauncher's game, over Starling's boot renderer.
 pub mod game;
 
-/// The game's library as Horizon Android 0.7.8 named it. Starling has the same code under other
-/// names: Horizon Android's touch controls, their editor, its theme and its keyboard came over as
+/// The game's library as ZenLauncher 0.7.8 named it. Starling has the same code under other
+/// names: ZenLauncher's touch controls, their editor, its theme and its keyboard came over as
 /// `android_controls`, `android_control_ui`, `android_control_theme` and
 /// `android_control_keyboard`.
 pub mod client {
@@ -92,7 +92,7 @@ pub mod client {
     pub use sunrise_client::*;
     pub use sunrise_client_render::android_gamepad;
 
-    /// Horizon Android's input runtime, over Starling's: the controllers come through the input
+    /// ZenLauncher's input runtime, over Starling's: the controllers come through the input
     /// hook (`android::pad_state`), not winit's device events.
     pub mod android_runtime {
         use sunrise_client::gamepad::PadState;
@@ -114,7 +114,7 @@ pub mod client {
         }
         pub fn retain_gamepads(_ids: &[i32]) {}
         pub fn clear_gamepads() {}
-        // Horizon Android's engine knobs, which its launcher set in its own process. Starling's
+        // ZenLauncher's engine knobs, which its launcher set in its own process. Starling's
         // game runs in another: the launcher writes these choices into the instance's options
         // (`Config::apply_experimental_to_game`), where the game reads them.
         pub fn configure_gpu(_batching: bool) {}
@@ -140,7 +140,7 @@ pub mod client {
         }
     }
 
-    /// Horizon Android installed the game's files itself. Starling's game does it on its setup
+    /// ZenLauncher installed the game's files itself. Starling's game does it on its setup
     /// screen (the official files from Mojang, then the preparing on the phone: `accounts`,
     /// `preparer`), so the launcher only asks whether that is done, and Play starts the game
     /// there when it is not.
@@ -194,14 +194,14 @@ pub mod client {
         }
     }
 
-    /// The game's mod list. Horizon Android's game carried mods of its own, which its Mods page
+    /// The game's mod list. ZenLauncher's game carried mods of its own, which its Mods page
     /// listed beside the installed ones; Starling's has none.
     pub mod mod_list {
         pub use sunrise_client::mod_list::*;
         pub const ANDROID_BUNDLED: [(&str, &str, &str); 0] = [];
     }
 
-    /// Horizon Android mended its own engine data's structure files; Starling's prepared files
+    /// ZenLauncher mended its own engine data's structure files; Starling's prepared files
     /// need nothing of the kind.
     pub mod android_resources {
         pub fn repair_structure_transforms(

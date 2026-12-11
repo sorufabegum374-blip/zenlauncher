@@ -2,7 +2,7 @@
 //! saved, which the region selector reads.
 use crate::worldgen::climate::{IndexError, Parameter, ParameterPoint};
 
-/// The region selector's random salt (`from_hash_of`, version 1); Horizon's name, kept so seeds give the same regions.
+/// The region selector's random salt (`from_hash_of`, version 1); ZenLauncher's name, kept so seeds give the same regions.
 pub const REGION_SALT: &str = "horizon:biome_region";
 /// The width of a region cell in quarts, in selector version 1.
 pub const REGION_CELL: u32 = 128;

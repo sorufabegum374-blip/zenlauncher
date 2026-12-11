@@ -282,7 +282,7 @@ pub fn whole_game_only(index: &Index) -> BTreeSet<String> {
         .failed
         .values()
         .filter(|f| {
-            // Starling: and those that failed for good in this build (a mod written for Horizon's
+            // Starling: and those that failed for good in this build (a mod written for ZenLauncher's
             // API that neither compiles here nor has a port): offering one ends in an error.
             (f.settled || f.error.contains(WHOLE_GAME))
                 && !f.id.is_empty()

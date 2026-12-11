@@ -506,7 +506,7 @@ pub fn file_access_allowed() -> bool {
     .unwrap_or(false)
 }
 
-/// Whether Horizon Android is on the phone: the setup offers to bring its worlds and packs over.
+/// Whether ZenLauncher is on the phone: the setup offers to bring its worlds and packs over.
 pub fn sunrise_android_installed() -> bool {
     with_activity(|env, activity| {
         env.call_method(activity, "sunriseAndroidInstalled", "()Z", &[])?
@@ -515,7 +515,7 @@ pub fn sunrise_android_installed() -> bool {
     .unwrap_or(false)
 }
 
-/// The system's folder picker on Horizon Android's folder: the worlds and packs picked arrive in
+/// The system's folder picker on ZenLauncher's folder: the worlds and packs picked arrive in
 /// the import inbox (StarlingActivity, SunriseImport.java). False when it could not open.
 pub fn import_sunrise_android() -> bool {
     with_activity(|env, activity| {
@@ -634,7 +634,7 @@ fn keep_restart_look() {
     }
 }
 
-/// Whether this process runs the game, not Horizon Android's launcher (ha_launcher).
+/// Whether this process runs the game, not ZenLauncher's launcher (ha_launcher).
 static IN_GAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// This APK's version (versionName), and whether it is a release, which only can install the
@@ -1697,7 +1697,7 @@ pub fn main(app: AndroidApp, hooks: Start) {
     let _ = std::fs::create_dir_all(&private);
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
-    // Horizon Android's launcher, or the game in the instance it chose: one of them a process.
+    // ZenLauncher's launcher, or the game in the instance it chose: one of them a process.
     let chosen = crate::ha_launcher::start(&private, &folder);
     let home = match &chosen {
         crate::ha_launcher::Start::Game(instance) => instance.clone(),
@@ -1714,7 +1714,7 @@ pub fn main(app: AndroidApp, hooks: Start) {
     {
         hide_from_gallery(&home);
     }
-    // Starling: what an earlier Starling (on Horizon) kept under Horizon's names, before anything
+    // Starling: what an earlier Starling (on Horizon) kept under ZenLauncher's names, before anything
     // reads the settings: the test arguments next, then the launcher's or the game's own.
     let adopted = [adopt_horizon_names(&home), adopt_horizon_names(&private)].concat();
     let (args, env) = command_line(&private);
@@ -1919,7 +1919,7 @@ pub fn open_recovery() {
     });
 }
 
-/// Starling: the files and folders of `dir` an earlier Starling kept under Horizon's names
+/// Starling: the files and folders of `dir` an earlier Starling kept under ZenLauncher's names
 /// (`horizon-touch.json`, `horizon-mods.txt`, `horizon-mods/`...), copied to the names this game
 /// reads (`sunrise-...`) where those are not there yet: settings, the touch layout, the mods' list
 /// and the mods themselves, which were Horizon packages and are made Sunrise's on the way

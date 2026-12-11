@@ -170,7 +170,7 @@ fn content_keys() {
                     | "manifest.internals"
             )
         })
-        // Starling: Horizon's single shape `property` (content.rs), read for the old mods; this
+        // Starling: ZenLauncher's single shape `property` (content.rs), read for the old mods; this
         // corpus is Sunrise's, whose mods write `properties`.
         .filter(|key| !(key.contains("shapes") && key.ends_with(".property")))
         .collect();

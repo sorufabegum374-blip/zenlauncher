@@ -241,7 +241,7 @@ impl Login {
         }
     }
     /// Microsoft's page, as the game's own sign-in opens it: the plain verification link, with the
-    /// code copied to paste there. With the code in the link (`?otc=`, Horizon Android's way)
+    /// code copied to paste there. With the code in the link (`?otc=`, ZenLauncher's way)
     /// login.live.com refused Starling's app as "a first party application" (28/11).
     pub fn open_link(&mut self) {
         if let Some(SignInState::Code(code)) = &self.state {

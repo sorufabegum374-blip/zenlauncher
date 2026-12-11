@@ -707,7 +707,7 @@ fn store_wanted() -> Result<StoreWanted, String> {
         if off.contains(&bundle.manifest.id) || !seen.insert(bundle.manifest.id.clone()) {
             continue;
         }
-        // A package adopted from Horizon's registry is the store's by the registry's file: the
+        // A package adopted from ZenLauncher's registry is the store's by the registry's file: the
         // store builds each of the catalog's (ported where Sunrise's API changed) under that name.
         let source = match sunrise_mod_package::horizon::origin(&path) {
             Some(listed) => listed,

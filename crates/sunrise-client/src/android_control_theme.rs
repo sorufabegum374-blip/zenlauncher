@@ -101,6 +101,36 @@ pub fn preference(dir: &Path, key: &str) -> Option<String> {
     })
 }
 
+/// Whether the launcher asked the game to show its frame rate (`zenlauncher.showFps:true` in
+/// `sunrise.txt`). The game's debug overlay is the only thing that draws an FPS number, and its
+/// master switch is `ClientState::debug`, which only F3 and a controller could reach: neither
+/// exists on a touch phone. The launcher writes this line when Ultra Mode (or Super Performance
+/// Mode) is on, so a phone gets the readout without a keyboard.
+pub fn prefers_show_fps(dir: &Path) -> bool {
+    preference(dir, "zenlauncher.showFps").is_some_and(|v| v == "true")
+}
+
+/// Writes (or removes) that line, keeping every other `sunrise.txt` line as it was.
+pub fn set_show_fps(dir: &Path, on: bool) {
+    let path = dir.join("sunrise.txt");
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let keep: Vec<&str> = text
+        .lines()
+        .filter(|l| {
+            l.split_once(':')
+                .is_none_or(|(k, _)| k.trim() != "zenlauncher.showFps")
+        })
+        .collect();
+    let mut out = keep.join("\n");
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    if on {
+        out.push_str("zenlauncher.showFps:true\n");
+    }
+    let _ = std::fs::write(&path, out);
+}
+
 /// The dark palette (`sunrise_theme::DARK`) in the HUD's colour encoding, plus the
 /// translucent plates the overlays draw over the game.
 pub mod color {

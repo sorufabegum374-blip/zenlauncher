@@ -80,7 +80,7 @@ pub fn classify(path: &Path) -> (Kind, String) {
         return (Kind::GpuDriver, prefix);
     }
     let found = |marker: &str| marker_prefix(&names, marker);
-    // Starling: and Starling 0.8.0's (Horizon's preparer named it `horizon-resources.json`), which a
+    // Starling: and Starling 0.8.0's (ZenLauncher's preparer named it `horizon-resources.json`), which a
     // player with a slow connection kept to import instead of downloading the game's files (#1065).
     if let Some(prefix) = found("sunrise-resources.json").or_else(|| found(HORIZON_RESOURCES)) {
         return (Kind::Resources, prefix);
@@ -319,7 +319,7 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
 
 /// Unpack prepared resources beside the current ones, check they are for this Sunrise, then
 /// swap them in: a failed import leaves the old ones as they were.
-/// Starling 0.8.0's prepared resources' manifest: Horizon's preparer named it so.
+/// Starling 0.8.0's prepared resources' manifest: ZenLauncher's preparer named it so.
 const HORIZON_RESOURCES: &str = "horizon-resources.json";
 
 /// What the player reads once [`install_resources`] took a zip: `older` when an older preparer made them.

@@ -899,7 +899,7 @@ fn check_version(
     find_release(releases, v.sunrise.as_deref()).map_err(at)?;
     dependencies::check_shape(p, v)?;
     let f = &v.file;
-    // Starling: Horizon's registry names the same kinds with its own extensions; its packages
+    // Starling: ZenLauncher's registry names the same kinds with its own extensions; its packages
     // are made Sunrise's as they are installed (`crate::horizon`).
     let horizon = match p.kind {
         Kind::Mod | Kind::NativeMod => Some(".hmod"),

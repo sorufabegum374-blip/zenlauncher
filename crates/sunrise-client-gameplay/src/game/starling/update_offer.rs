@@ -1,7 +1,7 @@
 // game-module-cfg: target_os = "android"
 //! Android: the prompt, over the title screen, when GitHub has a newer Starling release than this
 //! one: the newest of the organisation's repository and Starling's own (starling_releases, which
-//! also keeps Horizon Android's releases and preview builds out). Update downloads its APK and
+//! also keeps ZenLauncher's releases and preview builds out). Update downloads its APK and
 //! hands it to Android's installer, which asks the player (and, the first time, to allow
 //! installing from Starling) and offers to open the game again once it is in; Tomorrow asks again
 //! in a day; No, at the next start. Only a release asks: a test build is signed with another key,

@@ -2266,7 +2266,14 @@ impl ClientState {
             smooth_camera: false,
             vanilla_mappings: effects.vanilla_mappings,
             was_playing: false,
-            debug: false,
+            // ZenLauncher: a phone has no F3, and the pad route needs a controller, so the frame
+            // rate could never be turned on before. The launcher asks for it when its Ultra or
+            // Super Performance mode is on, by writing `zenlauncher:showFps:true` to
+            // `sunrise.txt` beside `options.txt` (read here, where the working directory is the
+            // game's). Only the overlay's master switch; nothing else reads it.
+            debug: sunrise_client::android_control_theme::prefers_show_fps(
+                &std::env::current_dir().unwrap_or_default(),
+            ),
             gpu_passes: false,
             gpu_pass_detail: false,
             screen: Screen::Playing,

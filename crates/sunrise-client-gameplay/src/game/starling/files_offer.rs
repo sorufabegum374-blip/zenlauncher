@@ -4,7 +4,7 @@
 //! task of its own; once allowed, a restart moves the player's files (android.rs
 //! `game_folder`). Turned down, it comes back from the folder buttons (Open Pack Folder...).
 //!
-//! After it, the offer of Horizon Android's worlds and resource packs (SunriseImport.java), for a
+//! After it, the offer of ZenLauncher's worlds and resource packs (SunriseImport.java), for a
 //! player who set Starling up before the setup made it (game/setup.rs): on a start while Sunrise
 //! Android is installed, until they answer it (Bring them over, then Done; or Not now).
 use super::native_builds::{density, wrapped};
@@ -35,14 +35,14 @@ pub(super) enum Stage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Card {
     Folder(Stage),
-    /// Horizon Android's worlds and packs: true once the player picked its folder.
+    /// ZenLauncher's worlds and packs: true once the player picked its folder.
     Sunrise(bool),
 }
 
 #[derive(Default)]
 pub(super) struct FilesOffer {
     stage: Option<Stage>,
-    /// Horizon Android's offer, shown when the folder's is not: true once its folder is picked.
+    /// ZenLauncher's offer, shown when the folder's is not: true once its folder is picked.
     sunrise: Option<bool>,
     started: bool,
     /// Made again from a folder button (Open Pack Folder...): it shows over any screen.

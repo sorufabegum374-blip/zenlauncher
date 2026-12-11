@@ -6,7 +6,7 @@
 use super::*;
 
 /// Starling: the item tables of the world being played (`set_current_items`), for the one-argument
-/// `item_to_nbt` Horizon's game had, which mixin mods made for Horizon call ([`item_to_nbt_current`]).
+/// `item_to_nbt` ZenLauncher's game had, which mixin mods made for Horizon call ([`item_to_nbt_current`]).
 pub(super) static CURRENT_ITEMS: std::sync::RwLock<Option<Arc<crate::items::Items>>> =
     std::sync::RwLock::new(None);
 
@@ -17,7 +17,7 @@ pub fn set_current_items(items: Arc<crate::items::Items>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(items);
 }
 
-/// Starling: Horizon's `item_to_nbt(stack)`, with the tables of the world being played; before any
+/// Starling: ZenLauncher's `item_to_nbt(stack)`, with the tables of the world being played; before any
 /// world loaded, the stack's id and count alone.
 pub fn item_to_nbt_current(stack: &crate::items::ItemStack) -> Tag {
     let items = CURRENT_ITEMS

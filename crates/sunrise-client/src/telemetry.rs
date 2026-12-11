@@ -102,7 +102,52 @@ impl Session {
             // The frame itself: the menu bundle can be ready seconds before
             // the renderer that draws it (pipelines compiling on a slow driver).
             self.to_title_ms = STARTED.get().map(|s| s.elapsed().as_millis() as u32);
+            self.write_load_times();
         }
+    }
+
+    /// ZenLauncher: writes the start's two numbers to `zenlauncher-loadtime.txt` beside
+    /// `options.txt`, whether or not the player shares performance statistics - the launcher
+    /// shows them on its Performance page. Each is written once, as soon as it is known.
+    fn write_load_times(&self) {
+        let Ok(dir) = std::env::current_dir() else {
+            return;
+        };
+        let path = dir.join("zenlauncher-loadtime.txt");
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+        let mut set = |key: &str, ms: u32, text: &mut String| {
+            let line = format!("{key}:{ms}");
+            let had = text
+                .lines()
+                .any(|l| l.split_once(':').is_some_and(|(k, _)| k.trim() == key));
+            if had {
+                text = text
+                    .lines()
+                    .map(|l| {
+                        if l.split_once(':').is_some_and(|(k, _)| k.trim() == key) {
+                            line.clone()
+                        } else {
+                            l.to_owned()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                text.push('\n');
+            } else {
+                if !text.is_empty() && !text.ends_with('\n') {
+                    text.push('\n');
+                }
+                text.push_str(&line);
+                text.push('\n');
+            }
+        };
+        if let Some(ms) = self.to_title_ms {
+            set("toTitleMs", ms, &mut text);
+        }
+        if let Some(ms) = self.to_world_ms {
+            set("toWorldMs", ms, &mut text);
+        }
+        let _ = std::fs::write(&path, text);
     }
 
     /// A world starts loading.
@@ -137,6 +182,7 @@ impl Session {
             crate::spans::startup::mark("world.first_frame");
             if self.to_world_ms.is_none() {
                 self.to_world_ms = Some(opening.elapsed().as_millis() as u32);
+                self.write_load_times();
             }
         }
         self.frames.record(ms);

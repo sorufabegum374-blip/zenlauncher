@@ -99,7 +99,7 @@ impl crate::game::ClientGame<'_> {
                 .any(|s| s.item.as_ref() == "minecraft:firework_rocket")
     }
     /// Whether a hold on the view uses the held item instead of breaking. The offhand's item (food)
-    /// counts only off a block: on one the hold breaks it, as in Bedrock and Horizon Android 0.7.0
+    /// counts only off a block: on one the hold breaks it, as in Bedrock and ZenLauncher 0.7.0
     /// (#889). A shield, in either hand, never: it goes up by its own button, or by crouching
     /// where it has none (`touch_shield`). A hold raised it too, and the use the hold latched kept
     /// it up over the block the finger then aimed at, which never broke (#943).
@@ -455,7 +455,7 @@ impl crate::game::ClientGame<'_> {
             return;
         }
         let tc = &self.client.mobile.controls;
-        // Starling: while editing, only Horizon Android's editor draws. `TouchControls::draw`
+        // Starling: while editing, only ZenLauncher's editor draws. `TouchControls::draw`
         // would add Sunrise's own editor (Done, Grid, Add buttons...) under its canvas, seen
         // through it but never reached by a touch.
         if tc.editor.is_none() {

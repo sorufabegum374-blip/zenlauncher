@@ -216,10 +216,21 @@ codegen-units = 1
 # Optimized but quick-to-link builds for iteration: cargo build --profile fast
 [profile.fast]
 inherits = "release"
-# Not `false`: mbx compiles opt-level 2+ incrementally only with lto "off", and an edit then rebuilt sunrise-client whole.
-lto = "off"
-codegen-units = 16
-incremental = true
+# ZenLauncher: the APK ships this profile (`packaging/android/build_apk.py --profile fast`, the
+# workflow's PROFILE), so it is a release profile here, not only an iteration one. Upstream keeps
+# lto "off" and 16 codegen units to make an edit rebuild quickly; that is a desktop-iteration
+# trade, and the trees a phone runs paid for it. Thin LTO over 1 unit lets the optimizer inline
+# across crate boundaries - the hot paths (chunk meshing, the renderer's frame, gameplay ticks)
+# are spread over sunrise-client-render, -gameplay, -level and -core.
+lto = "thin"
+codegen-units = 1
+# Symbol names of incremental builds are part of every workspace crate's hashes, and the staged
+# game (tools/prebuilt_game.py) must be built the way build_apk.py builds it: off for both.
+incremental = false
+# A release binary's frame pointers and debuginfo are dead weight on a phone, and the APK is
+# already 55 MB. Panics stay unwinding: the game catches them (273 catch_unwind sites).
+debug = false
+strip = "debuginfo"
 
 # The Android APK's iteration builds (packaging/android/build_apk.py): fast's optimization, with
 # incremental compilation's own split, so an edit re-optimizes only the parts it touched

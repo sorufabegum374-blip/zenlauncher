@@ -423,7 +423,7 @@ impl<'de> Deserialize<'de> for BlockShapes {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Shapes {
-            // Starling: Horizon's shapes name their one property as `property`.
+            // Starling: ZenLauncher's shapes name their one property as `property`.
             #[serde(default)]
             property: String,
             #[serde(default)]
@@ -2895,7 +2895,7 @@ capabilities = ["registries"]
             block.collision_shapes.as_ref().unwrap().default,
             Some(vec![])
         );
-        // Horizon's single `property` reads as a one-property tuple; both at once are refused.
+        // ZenLauncher's single `property` reads as a one-property tuple; both at once are refused.
         let horizon: BlockShapes =
             serde_json::from_str(r#"{"property":"axis","values":{"x":[]}}"#).unwrap();
         assert_eq!(horizon.property_names(), ["axis"]);

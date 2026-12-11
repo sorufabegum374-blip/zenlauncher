@@ -6,7 +6,7 @@
 //! sky after solid terrain, which every GPU behind Android's Vulkan takes (`late_sky::wanted`).
 
 /// Adreno on Android's Vulkan, or Mali there with the Mali Fast Terrain switch on (experimental:
-/// Mali-G57 MC2 players report fewer FPS than Horizon Android 0.7.8 gave them).
+/// Mali-G57 MC2 players report fewer FPS than ZenLauncher 0.7.8 gave them).
 pub(super) fn adreno_vulkan(info: &wgpu::AdapterInfo) -> bool {
     cfg!(target_os = "android")
         && info.backend == wgpu::Backend::Vulkan

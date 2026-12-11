@@ -95,7 +95,7 @@ impl RenderScale {
     }
 }
 
-/// The launcher draws at the window's own size. Horizon Android lowered its own resolution with
+/// The launcher draws at the window's own size. ZenLauncher lowered its own resolution with
 /// the game's (its winit drew a smaller surface scaled up); Starling's game scales its own frame,
 /// and its winit has no such surface.
 #[cfg(target_os = "android")]

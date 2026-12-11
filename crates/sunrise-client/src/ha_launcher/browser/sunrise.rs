@@ -84,7 +84,7 @@ pub fn index() -> Result<Arc<Index>, String> {
     // (`SUNRISE_MOD_INDEX`) is still read as the old index.json.
     if location() == INDEX_URL {
         let fetched = fetch_bytes(INDEX_URL);
-        // Starling: Horizon's registry (horizon-rust/horizon-mods) is gone, its files with it
+        // Starling: ZenLauncher's registry (horizon-rust/horizon-mods) is gone, its files with it
         // (28/11): every mod it listed failed to download. Sunrise's stands alone.
         let index = Arc::new(index::v2_index(
             fetched,

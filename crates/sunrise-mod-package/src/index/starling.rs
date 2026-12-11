@@ -7,7 +7,7 @@ use super::*;
 
 impl Index {
     /// Starling: `other`'s projects and takedowns added to this index's, for a catalog that
-    /// lists two registries (Sunrise's and Horizon's). A project both name is this index's.
+    /// lists two registries (Sunrise's and ZenLauncher's). A project both name is this index's.
     pub fn merge(&mut self, other: Index) {
         for project in other.projects {
             if self.project(&project.id).is_none() {

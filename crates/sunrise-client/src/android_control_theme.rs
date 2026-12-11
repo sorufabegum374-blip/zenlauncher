@@ -33,10 +33,10 @@ const ZEN_ON_ACCENT: u32 = 0x06110d;
 /// Lives here, beside the widgets it styles, because this file is compiled by the launcher crate
 /// *and* by `sunrise-client-lib`, so it can be shared with the launcher's own entry point.
 pub fn install_zen_look() {
-    use sunrise_client_render::menu_style::{
-        Fonts, MenuStyle, OverlayColours, SettingsColours, Sizes,
-    };
-    let blocks = sunrise_client_gameplay::theme::BLOCKS_DARK;
+    // `menu_style` is re-exported at this crate's root from `sunrise-client-render`, which the
+    // game's subset (`sunrise-client-lib`) depends on too - so this compiles in both builds.
+    use crate::menu_style::{Fonts, MenuStyle, OverlayColours, SettingsColours, Sizes};
+    let blocks = sunrise_theme::BLOCKS_DARK;
     let sizes = Sizes {
         // A phone's scale: the design system's web sizes (11-14 dp) were measured at a desk's
         // distance, and are cramped on a 6-inch screen at arm's length.
@@ -51,7 +51,7 @@ pub fn install_zen_look() {
         radius_plate: 14.,
         control_large: 44.,
     };
-    let _ = sunrise_client_render::menu_style::install(MenuStyle {
+    let _ = crate::menu_style::install(MenuStyle {
         settings: SettingsColours {
             page: ZEN_PAGE,
             ink: ZEN_INK,
@@ -80,10 +80,12 @@ pub fn install_zen_look() {
         },
         sizes,
         fonts: Some(Fonts {
-            regular: sunrise_client_gameplay::theme::fonts::GEIST_REGULAR,
-            medium: sunrise_client_gameplay::theme::fonts::GEIST_MEDIUM,
-            semibold: sunrise_client_gameplay::theme::fonts::GEIST_SEMIBOLD,
-            mono: sunrise_client_gameplay::theme::fonts::GEIST_MONO,
+            // The bundled faces, from the theme crate both this crate's builds depend on
+            // (as `color` below already does).
+            regular: sunrise_theme::fonts::GEIST_REGULAR,
+            medium: sunrise_theme::fonts::GEIST_MEDIUM,
+            semibold: sunrise_theme::fonts::GEIST_SEMIBOLD,
+            mono: sunrise_theme::fonts::GEIST_MONO,
         }),
     });
 }

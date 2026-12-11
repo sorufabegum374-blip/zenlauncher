@@ -773,6 +773,10 @@ fn package_mod_id(path: &Path, file_name: &str) -> String {
     };
     manifest().unwrap_or_else(|| stem.to_owned())
 }
+/// Results per page of a catalog search. `Action::Next` and `Action::Previous` step by this, so
+/// the pages tile the result set instead of overlapping.
+pub(crate) const PAGE: usize = 40;
+
 impl Catalog {
     pub fn new(home: &Path) -> Self {
         let config = Config::load(home);
@@ -1720,9 +1724,10 @@ impl Catalog {
         let source = match self.page {
             Page::Packs => browser::SourceId::Modrinth,
             Page::Shaders => self.config.shader_source.source(),
-            // Starling: the Mods page lists the registry alone. Modrinth's are Java mods, which
-            // this game cannot run.
-            Page::Mods => browser::SourceId::Sunrise,
+            // ZenLauncher: the player chooses. Modrinth's mods are Java mods, which this game
+            // cannot run, but its native ones ship as `.smod` beside them, and the store's own
+            // registry is small enough that a search there alone reads as "only 100 mods".
+            Page::Mods => self.config.mod_source.source(),
             _ => browser::SourceId::Sunrise,
         };
         let key = (self.page, source, self.query.trim().to_owned(), self.offset);
@@ -1769,7 +1774,9 @@ impl Catalog {
             };
             let mut query = Query::new(&text, kind);
             query.offset = offset;
-            query.limit = 100;
+            // A page is what one screen of results costs to fetch and hold: 40 entries, which on
+            // a 2 GB phone is a list the player can scroll, not a hundred icons decoded at once.
+            query.limit = PAGE;
             query.everything = true;
             let result = if page == Page::Shaders && source == browser::SourceId::Modrinth {
                 query.everything = true;

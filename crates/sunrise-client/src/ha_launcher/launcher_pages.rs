@@ -1599,8 +1599,11 @@ impl Launcher {
                     "Resource Packs"
                 },
             );
-            // Starling: only shader packs have two sources; the Mods page lists the registry alone.
-            if page == Page::Shaders {
+            // ZenLauncher: Mods gets the same two-source switch shader packs have. Starling's
+            // Mods page listed its own registry alone, which is why a player saw about a hundred
+            // mods and no way to reach the thousands on Modrinth; the switch, its config field
+            // and its action were all already here, only the row that draws them was gated.
+            if page == Page::Shaders || page == Page::Mods {
                 use crate::ha_launcher::shader_catalog::Origin;
                 let seg_w = 100.0;
                 for (i, origin) in [Origin::Sunrise, Origin::Modrinth].into_iter().enumerate() {
@@ -6371,11 +6374,16 @@ impl Launcher {
             }
             Some(Action::Install(i)) => self.catalog.install(&self.home, i),
             Some(Action::Next) => {
-                self.catalog.offset += 12;
+                // 12 was smaller than the 100 results a page fetched, so Next mostly re-showed
+                // what was already on screen. Step by the page itself.
+                self.catalog.offset += crate::ha_launcher::catalog::PAGE;
                 self.catalog.search(&self.home);
             }
             Some(Action::Previous) => {
-                self.catalog.offset = self.catalog.offset.saturating_sub(12);
+                self.catalog.offset = self
+                    .catalog
+                    .offset
+                    .saturating_sub(crate::ha_launcher::catalog::PAGE);
                 self.catalog.search(&self.home);
             }
             Some(Action::Profile) => self.open_chooser(chooser::Kind::Profile),

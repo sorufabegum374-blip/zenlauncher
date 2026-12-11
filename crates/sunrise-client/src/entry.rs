@@ -123,16 +123,18 @@ pub fn start(
         _capture,
     } = startup;
     runtime_environment::capture(&launch);
-    // ZenLauncher: the streaming pool's automatic size is every core but one, which a phone's
-    // chip does not want. An Android big.LITTLE reports all eight of its cores and
-    // `available_parallelism` cannot tell the little half from the big half; a worker on a
-    // little core holds the render and server threads waiting and heats the cluster that then
-    // throttles the big cores with it. Two keep chunk generation on the big ones. A phone
-    // reporting four or fewer cores keeps the engine's choice, and `SUNRISE_WORKER_THREADS`
-    // (which `worker_count` reads first) still wins for a player who set it.
+    // ZenLauncher: a phone's big.LITTLE chip reports every core and nothing here can tell its
+    // little half from its big half. Workers on a little core are slow enough to hold the frame
+    // and server threads waiting, and they heat the cluster that then throttles the big cores
+    // with them. Only the *streaming* pool is capped: `sunrise-level/par.rs` reads
+    // `worker_count()` to load tens of thousands of textures and models at startup, and capping
+    // that made loading slower with nothing gained (measured on a Galaxy A10, 2026-12-11).
     #[cfg(all(target_os = "android", feature = "client"))]
-    if std::thread::available_parallelism().map_or(0, |n| n.get()) >= 6 {
-        sunrise_threads::request_worker_count(2);
+    {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        if cores >= 6 && std::env::var_os("SUNRISE_JOB_THREADS").is_none() {
+            sunrise_threads::jobs::configure(2);
+        }
     }
     sunrise_threads::configure_allocator();
     #[cfg(feature = "client")]

@@ -2268,12 +2268,20 @@ impl ClientState {
             was_playing: false,
             // ZenLauncher: a phone has no F3, and the pad route needs a controller, so the frame
             // rate could never be turned on before. The launcher asks for it when its Ultra or
-            // Super Performance mode is on, by writing `zenlauncher:showFps:true` to
-            // `sunrise.txt` beside `options.txt` (read here, where the working directory is the
-            // game's). Only the overlay's master switch; nothing else reads it.
-            debug: sunrise_client::android_control_theme::prefers_show_fps(
-                &std::env::current_dir().unwrap_or_default(),
-            ),
+            // Super Performance mode is on, by writing `zenlauncher.showFps:true` to the
+            // `sunrise.txt` the launcher writes (beside `options.txt`, in the game folder).
+            // Asked of the game folder itself: on Android the working directory is the app's
+            // data folder, not the game's, so the old `current_dir()` lookup could never find
+            // the line the launcher had just written. Only the overlay's master switch.
+            debug: {
+                // The game folder first (where the launcher wrote it), then the working
+                // directory that a desktop run keeps the line in.
+                let home = sunrise_level::logging::game_home();
+                sunrise_client::android_control_theme::prefers_show_fps(&home)
+                    || sunrise_client::android_control_theme::prefers_show_fps(
+                        &std::env::current_dir().unwrap_or_default(),
+                    )
+            },
             gpu_passes: false,
             gpu_pass_detail: false,
             screen: Screen::Playing,

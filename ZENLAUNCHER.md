@@ -150,3 +150,32 @@ Before distributing a ZenLauncher build:
 - Preserve all required notices in `LICENSE`, `LICENSES/` and `THIRD_PARTY_NOTICES.md`.
 
 Minecraft is a trademark of Mojang Synergies AB. Minecraft code and assets belong to Mojang and Microsoft and are covered by the Minecraft EULA. ZenLauncher is not approved by or associated with Mojang or Microsoft.
+
+## Build base (v0.1.0-dev4 and later)
+
+This fork is synced onto Starling **v0.9.2** on branch `zenlauncher-sunrise2`. The old Horizon 5
+tree is archived on `zenlauncher-horizon5` (tag `zenlauncher-h5-base`) and is not built.
+
+Changes this fork makes on top of v0.9.2, and nothing else:
+
+| File | Change |
+|---|---|
+| `packaging/android/build_apk.py` | `APPLICATION_ID = dev.zenlauncher.android`, `LABEL = ZenLauncher`, our icon, APK name `zenlauncher{kind}-{VERSION_NAME}-{abi}.apk` |
+| `crates/sunrise-client/src/android_control_theme.rs` | `install_zen_look()`: the mint-on-blue-black page, phone type scale, 44 dp controls |
+| `crates/sunrise-client/src/sunrise_look.rs` | `give()` delegates to `install_zen_look()`, so the game and the launcher look the same |
+| `crates/sunrise-client/src/ha_launcher/launcher.rs` | calls `install_zen_look()` at startup; writes Ultra mode's `options.txt` at launch |
+| `crates/sunrise-client/src/ha_launcher/launcher_pages.rs` | the "Ultra Mode (ZenLauncher)" row and its `Action::ToggleUltra` handler |
+| `crates/sunrise-client/src/ha_launcher/catalog.rs` | `#[serde(default)] pub ultra_mode: bool` |
+| `crates/sunrise-client-gameplay/src/game/starling/native_builds.rs`, `.../ha_launcher/catalog.rs` | the staged mod host is found as `/libsunrise_mod_host.so` or `/libsunrise_android.so` |
+| `.github/workflows/build-apk.yml` | the build recipe, from upstream's own `android.yml` |
+
+Two traps this fork hit, worth remembering before the next sync:
+
+1. **`sunrise-client-lib` is a subset crate.** It compiles `android_control_theme.rs` and the rest
+   of `ha_launcher/`, but it has no `entry` module and does not depend on
+   `sunrise-client-gameplay`. Anything the launcher shares with it must reach the palette through
+   `sunrise_theme` and the menus through this crate's own `menu_style` re-export.
+2. **A mirror must delete.** Copying a new tree over an old checkout leaves files the new tree
+   does not have; the old Java sources stayed beside the new ones and broke the APK's Java step.
+   Use `git rm -r --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git ! -name target -exec rm -rf {} +`
+   before laying the tree down.

@@ -1539,8 +1539,48 @@ impl Launcher {
                     );
                 }
 
-                let card_y = 82.0 + slide_y;
-                let card_h = (h - 194.0).clamp(200.0, 262.0);
+                // ZenLauncher: the two switches a phone owner reaches for most, one tap away on
+                // the page they open to play. The same actions the Performance page runs, so a
+                // pill lit here and a mode set there can never disagree.
+                let mut pill_x = content_x + 2.0;
+                let pill_y = 76.0 + slide_y;
+                let pill_h = 22.0;
+                for (label, on, action) in [
+                    ("ULTRA", self.catalog.config.ultra_mode, Action::ToggleUltra),
+                    ("BLAST", self.catalog.config.blast_mode, Action::ToggleBlast),
+                ] {
+                    let pill_w = ui.text_advance(Face::SemiBold, 10.5, label) + 22.0;
+                    let (bg, fg) = if on {
+                        (color::with_alpha(my3_accent(), 0.22), my3_accent())
+                    } else {
+                        (my3_surface(), my3_muted())
+                    };
+                    ui.rounded(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, bg);
+                    if on {
+                        ui.border(
+                            pill_x,
+                            pill_y,
+                            pill_w,
+                            pill_h,
+                            pill_h * 0.5,
+                            color::with_alpha(my3_accent(), 0.75),
+                        );
+                    }
+                    let tw = ui.text_advance(Face::SemiBold, 10.5, label);
+                    ui.text(
+                        Face::SemiBold,
+                        10.5,
+                        pill_x + (pill_w - tw) * 0.5,
+                        pill_y + 6.0,
+                        fg,
+                        label,
+                    );
+                    self.targets
+                        .push(([pill_x, pill_y, pill_w, pill_h], action));
+                    pill_x += pill_w + 8.0;
+                }
+                let card_y = 106.0 + slide_y;
+                let card_h = (h - 218.0).clamp(190.0, 250.0);
                 // The card sits on a violet edge - one hairline of the accent along the top,
                 // fainter than a border, so it reads as light rather than a box.
                 ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());

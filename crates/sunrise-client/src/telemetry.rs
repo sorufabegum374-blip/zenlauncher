@@ -81,10 +81,22 @@ pub fn keep_crash(home: &Path, report: &crate::crash::Report) {
 /// One play session's performance, from entering a world to leaving it: frame and tick
 /// times as [`Timings`] (fixed size whatever the length), never the frames themselves.
 #[derive(Default)]
+pub struct Session {
+    frames: Timings,
+    ticks: Timings,
+    played_ms: f32,
+    to_title_ms: Option<u32>,
+    /// The start was measured: only the first session carries it.
+    title_measured: bool,
+    to_world_ms: Option<u32>,
+    opening: Option<Instant>,
+    slow_frames: Vec<sunrise_telemetry::payload::SlowFrames>,
+}
+
 /// Sets `key:ms` in `text`, keeping every other line: the load-time file is written twice (the
 /// title, then the world), and each write must leave the other's number alone.
 fn set_line(text: &mut String, key: &str, ms: u32) {
-    let matches = |l: &&str| l.split_once(':').is_some_and(|(k, _)| k.trim() == key);
+    let matches = |l: &str| l.split_once(':').is_some_and(|(k, _)| k.trim() == key);
     if text.lines().any(matches) {
         let mut lines: Vec<String> = text
             .lines()
@@ -104,18 +116,6 @@ fn set_line(text: &mut String, key: &str, ms: u32) {
         }
         text.push_str(&format!("{key}:{ms}\n"));
     }
-}
-
-pub struct Session {
-    frames: Timings,
-    ticks: Timings,
-    played_ms: f32,
-    to_title_ms: Option<u32>,
-    /// The start was measured: only the first session carries it.
-    title_measured: bool,
-    to_world_ms: Option<u32>,
-    opening: Option<Instant>,
-    slow_frames: Vec<sunrise_telemetry::payload::SlowFrames>,
 }
 
 impl Session {

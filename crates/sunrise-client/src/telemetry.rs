@@ -138,9 +138,10 @@ impl Session {
     /// `options.txt`, whether or not the player shares performance statistics - the launcher
     /// shows them on its Performance page. Each is written once, as soon as it is known.
     fn write_load_times(&self) {
-        let Ok(dir) = std::env::current_dir() else {
-            return;
-        };
+        // The game folder the launcher reads it from, not the working directory: on Android
+        // those are different folders, so a line written to `current_dir()` was one the
+        // launcher could never show.
+        let dir = sunrise_level::logging::game_home();
         let path = dir.join("zenlauncher-loadtime.txt");
         let mut text = std::fs::read_to_string(&path).unwrap_or_default();
         if let Some(ms) = self.to_title_ms {

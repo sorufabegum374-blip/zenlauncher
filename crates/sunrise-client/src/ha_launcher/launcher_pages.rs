@@ -1482,6 +1482,30 @@ impl Launcher {
                         "Everything is ready to play.".to_owned(),
                     )
                 };
+                // ZenLauncher: last run's own numbers, where the player looks before pressing
+                // Play. The file is the game's (`telemetry.rs`); an empty one means "not yet".
+                let measured = {
+                    let dir = self.catalog.config.game_home(&self.home);
+                    let text = std::fs::read_to_string(dir.join("zenlauncher-loadtime.txt"))
+                        .unwrap_or_default();
+                    let get = |key: &str| {
+                        text.lines().find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            (k.trim() == key)
+                                .then(|| v.trim().parse::<u32>().ok())
+                                .flatten()
+                        })
+                    };
+                    match (get("toTitleMs"), get("toWorldMs")) {
+                        (Some(t), Some(w)) => Some(format!(
+                            "Last world: {:.1}s  ·  menu {:.1}s",
+                            w as f32 / 1000.0,
+                            t as f32 / 1000.0
+                        )),
+                        (None, Some(w)) => Some(format!("Last world: {:.1}s", w as f32 / 1000.0)),
+                        _ => None,
+                    }
+                };
                 let greet = ui.fit_text(Face::SemiBold, 21.0, &greet, content_w - 8.0);
                 ui.text(
                     Face::SemiBold,
@@ -1500,6 +1524,20 @@ impl Launcher {
                     my3_muted(),
                     &sub,
                 );
+                // The measurement, small, right of the greeting: no card of its own, so the
+                // Play page keeps one thing to press.
+                if let Some(measured) = &measured {
+                    let line = ui.fit_text(Face::Medium, 11.0, measured, content_w * 0.56);
+                    let w_line = ui.text_advance(Face::Medium, 11.0, &line);
+                    ui.text(
+                        Face::Medium,
+                        11.0,
+                        content_x + content_w - w_line - 2.0,
+                        32.0 + slide_y,
+                        color::with_alpha(my3_muted(), 0.85),
+                        &line,
+                    );
+                }
 
                 let card_y = 82.0 + slide_y;
                 let card_h = (h - 194.0).clamp(200.0, 262.0);

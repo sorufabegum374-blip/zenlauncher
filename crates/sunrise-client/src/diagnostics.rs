@@ -304,6 +304,21 @@ pub fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String> {
                 }
             }
         }
+        // ZenLauncher: the launcher's own reports in the game folder's root: how long the
+        // last start took, and the start's own timeline when it was traced. Both are the
+        // player's evidence of a slow launch, and both sat outside the folders read above.
+        for (name, as_name) in [
+            ("zenlauncher-loadtime.txt", "zenlauncher-loadtime.txt"),
+            (
+                "zenlauncher-startup-trace.json",
+                "zenlauncher-startup-trace.json",
+            ),
+        ] {
+            let file = player.join(name);
+            if fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_file()) {
+                files.push((file, as_name.to_owned()));
+            }
+        }
         let launcher_logs = home.join("launcher/logs");
         for name in ["latest.log", "previous.log"] {
             let file = launcher_logs.join(name);

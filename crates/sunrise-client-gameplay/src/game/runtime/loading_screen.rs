@@ -138,7 +138,11 @@ pub struct Loading {
 }
 /// How long the handoff waits for the first title frame before building the
 /// world renderer anyway (a hidden window may never be asked to redraw).
-pub(in crate::game) const TITLE_FRAME_WAIT: Duration = Duration::from_secs(1);
+///
+/// ZenLauncher: a phone that has not drawn a title frame in 350 ms is not about
+/// to: waiting the whole second only delayed the world's renderer, and the
+/// Launcher's own splash is what is on the screen meanwhile, so nothing blinked.
+pub(in crate::game) const TITLE_FRAME_WAIT: Duration = Duration::from_millis(350);
 #[cfg(feature = "client")]
 impl Loading {
     // Starling's start reads `loaded` itself; the tests still take the worker's result here.

@@ -15,7 +15,7 @@ name: Build ZenLauncher APK
 on:
   workflow_dispatch:
   push:
-    branches: [ zenlauncher, zenlauncher-sunrise ]
+    branches: [ zenlauncher, zenlauncher-sunrise, zenlauncher-sunrise2 ]
 
 permissions:
   contents: read

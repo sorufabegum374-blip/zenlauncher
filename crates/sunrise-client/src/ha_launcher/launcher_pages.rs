@@ -103,6 +103,9 @@ pub struct AnimState {
     pub intro_start: Option<std::time::Instant>,
     pub intro_elapsed: f32,
     pub intro_done: bool,
+    /// ZenLauncher: the launcher's first frames were slow (a busy phone), so the intro is
+    /// shorter than on a phone that settled at once.
+    pub slow_start: bool,
 }
 
 impl Default for AnimState {
@@ -124,9 +127,15 @@ impl Default for AnimState {
             intro_start: Some(std::time::Instant::now()),
             intro_elapsed: 0.0,
             intro_done: false,
+            slow_start: false,
         }
     }
 }
+
+/// ZenLauncher: the intro's length on a phone whose first frames settled at once, and on one
+/// that was still busy. Both end with the same dissolve; only the hold is shorter.
+const INTRO_FAST: f32 = 1.35;
+const INTRO_SLOW: f32 = 0.55;
 
 impl AnimState {
     pub fn step(
@@ -140,10 +149,13 @@ impl AnimState {
         let now = std::time::Instant::now();
         let intro_t0 = *self.intro_start.get_or_insert(now);
         self.intro_elapsed = now.duration_since(intro_t0).as_secs_f32();
-        let raw_dt = now
-            .duration_since(self.last_tick)
-            .as_secs_f32()
-            .clamp(0.001, 0.08);
+        let frame_dt = now.duration_since(self.last_tick).as_secs_f32();
+        let raw_dt = frame_dt.clamp(0.001, 0.08);
+        // ZenLauncher: a launch frame that took longer than a fast phone's is the signal that
+        // this one is busy, and that the intro should not hold the Play page back.
+        if !self.intro_done && frame_dt > 0.09 {
+            self.slow_start = true;
+        }
         self.last_tick = now;
         self.target_nav_y = target_nav_y;
 
@@ -2306,7 +2318,15 @@ impl Launcher {
         }
         crate::ha_launcher::documents::draw_ui(&mut ui);
         if !self.anim.intro_done {
-            if self.anim.intro_elapsed >= 1.55 {
+            // ZenLauncher: the intro is a decoration, not a wait. It plays while the launcher's
+            // first frames settle, and it leaves early when the phone is busy: a shorter intro
+            // never delays the Play page, a longer one always does.
+            let intro_len = if self.anim.slow_start {
+                INTRO_SLOW
+            } else {
+                INTRO_FAST
+            };
+            if self.anim.intro_elapsed >= intro_len {
                 self.anim.intro_done = true;
             } else {
                 ui.draw_sunrise_intro(self.anim.intro_elapsed, 1.0, "");

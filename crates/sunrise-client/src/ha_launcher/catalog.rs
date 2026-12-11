@@ -405,6 +405,18 @@ impl Config {
                 _ => {}
             }
         }
+        // ZenLauncher: the play profile a phone starts on. The engine's own default is a
+        // desktop's 12 chunks of render and simulation distance, which on a 2 GB phone is 144
+        // columns generated, lit and meshed before the world shows (8 chunks is 64: 2.25x
+        // less work, and the usual phone setting). Written once, as its own key, so a distance
+        // chosen later in Video Settings is never overwritten. Not the fast preset: switching
+        // that on would also change `graphics_preset`, `chunk_fade` and the upload budget.
+        let owned_path = game.join("zenlauncher-profile.txt");
+        if !owned_path.exists() {
+            settings.render_distance = settings.render_distance.min(8);
+            settings.simulation_distance = settings.simulation_distance.min(8);
+            let _ = std::fs::write(&owned_path, "renderDistance:8\nsimulationDistance:8\n");
+        }
         settings.save(&options_path);
         let touch_path = game.join("sunrise-touch.json");
         let mut touch_cfg = crate::ha_launcher::client::touch::Settings::load_from(&touch_path);

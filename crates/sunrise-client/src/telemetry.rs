@@ -81,6 +81,31 @@ pub fn keep_crash(home: &Path, report: &crate::crash::Report) {
 /// One play session's performance, from entering a world to leaving it: frame and tick
 /// times as [`Timings`] (fixed size whatever the length), never the frames themselves.
 #[derive(Default)]
+/// Sets `key:ms` in `text`, keeping every other line: the load-time file is written twice (the
+/// title, then the world), and each write must leave the other's number alone.
+fn set_line(text: &mut String, key: &str, ms: u32) {
+    let matches = |l: &&str| l.split_once(':').is_some_and(|(k, _)| k.trim() == key);
+    if text.lines().any(matches) {
+        let mut lines: Vec<String> = text
+            .lines()
+            .map(|l| {
+                if matches(&l) {
+                    format!("{key}:{ms}")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect();
+        lines.push(String::new());
+        *text = lines.join("\n");
+    } else {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&format!("{key}:{ms}\n"));
+    }
+}
+
 pub struct Session {
     frames: Timings,
     ticks: Timings,
@@ -115,37 +140,11 @@ impl Session {
         };
         let path = dir.join("zenlauncher-loadtime.txt");
         let mut text = std::fs::read_to_string(&path).unwrap_or_default();
-        let mut set = |key: &str, ms: u32, text: &mut String| {
-            let line = format!("{key}:{ms}");
-            let had = text
-                .lines()
-                .any(|l| l.split_once(':').is_some_and(|(k, _)| k.trim() == key));
-            if had {
-                text = text
-                    .lines()
-                    .map(|l| {
-                        if l.split_once(':').is_some_and(|(k, _)| k.trim() == key) {
-                            line.clone()
-                        } else {
-                            l.to_owned()
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                text.push('\n');
-            } else {
-                if !text.is_empty() && !text.ends_with('\n') {
-                    text.push('\n');
-                }
-                text.push_str(&line);
-                text.push('\n');
-            }
-        };
         if let Some(ms) = self.to_title_ms {
-            set("toTitleMs", ms, &mut text);
+            set_line(&mut text, "toTitleMs", ms);
         }
         if let Some(ms) = self.to_world_ms {
-            set("toWorldMs", ms, &mut text);
+            set_line(&mut text, "toWorldMs", ms);
         }
         let _ = std::fs::write(&path, text);
     }

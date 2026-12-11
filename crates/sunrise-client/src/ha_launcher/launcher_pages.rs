@@ -5210,7 +5210,7 @@ impl Launcher {
                 // (`zenlauncher-loadtime.txt`, written by telemetry.rs). A phone has no shell, so
                 // this is the only place the player can read them.
                 let load_line = {
-                    let dir = self.catalog.game_home(&self.home);
+                    let dir = self.catalog.config.game_home(&self.home);
                     let text = std::fs::read_to_string(dir.join("zenlauncher-loadtime.txt"))
                         .unwrap_or_default();
                     let get = |key: &str| {
@@ -5631,7 +5631,7 @@ impl Launcher {
                 self.catalog.config.apply_experimental_to_game(&self.home);
                 // A phone has no F3: write the frame-rate request into the game's own folder, where
                 // `ClientState` reads it at startup (android_control_theme::prefers_show_fps).
-                let game_home = self.catalog.game_home(&self.home);
+                let game_home = self.catalog.config.game_home(&self.home);
                 crate::ha_launcher::client::ui_theme::set_show_fps(
                     &game_home,
                     self.catalog.config.ultra_mode || self.catalog.config.super_perf_mode,
@@ -5655,7 +5655,7 @@ impl Launcher {
                 );
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
-                let game_home = self.catalog.game_home(&self.home);
+                let game_home = self.catalog.config.game_home(&self.home);
                 crate::ha_launcher::client::ui_theme::set_show_fps(
                     &game_home,
                     self.catalog.config.ultra_mode || self.catalog.config.super_perf_mode,

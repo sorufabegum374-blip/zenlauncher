@@ -179,3 +179,34 @@ Two traps this fork hit, worth remembering before the next sync:
    does not have; the old Java sources stayed beside the new ones and broke the APK's Java step.
    Use `git rm -r --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git ! -name target -exec rm -rf {} +`
    before laying the tree down.
+
+## Build profile (v0.1.0-dev5 and later)
+
+`profile.fast` — the profile the APK ships with — is a release profile in this fork: thin LTO,
+one codegen unit, no incremental, debuginfo stripped. Upstream keeps it as an iteration profile
+(`lto = "off"`, 16 codegen units) because that is what a desktop edit loop wants; a tree a phone
+runs should be compiled to run.
+
+`profile.quick` stays a no-LTO profile, and the **arm64 leg must use it**: that leg passes
+`RUSTFLAGS=-C prefer-dynamic` (its game links as a dylib) and rustc refuses that under LTO
+("cannot prefer dynamic linking when performing LTO"). armeabi-v7a links statically and takes
+`fast`.
+
+Two things to check before any future sync, because both have cost a build each:
+
+- `crates/sunrise-client-lib` compiles `ha_launcher/`, `android_control_theme.rs` and
+  `telemetry.rs` as well as the launcher crate, but it has **no `entry` module** and does not
+  depend on `sunrise-client-gameplay`. Reach the palette through `sunrise_theme`, menus through
+  this crate's `menu_style` re-export, and `game_home` through `CatalogConfig`, not `Catalog`.
+- `telemetry.rs` has a `#[derive(Default)]` directly above `Session`; a helper inserted there
+  breaks it (E0774).
+
+## What a touch phone could not reach
+
+- **FPS**: the overlay's master switch is `ClientState::debug`, which only F3 (keyboard) or
+  `Route::DebugOverlay` (controller) set. The launcher writes `zenlauncher.showFps:true` into
+  `sunrise.txt`; `ClientState` reads it at startup (`android_control_theme::prefers_show_fps`),
+  and the `performance` debug profile lists `("fps", AlwaysOn)`, so the number draws with no
+  overlay panel open.
+- **Load time**: `telemetry::Session` already timed `to_title_ms` and `to_world_ms`; it now also
+  writes `zenlauncher-loadtime.txt` beside `options.txt`, which the Performance page shows.

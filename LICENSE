@@ -1,4 +1,20 @@
 Required Notice: Copyright The Sunrise contributors (https://github.com/sunrise-org/sunrise)
+
+ZenLauncher additions
+=====================
+
+The ZenLauncher launcher shell, visual system, icon and engine work (this fork's
+diff against Starling) are the work of the ZenLauncher project (FLICXO,
+https://github.com/sorufabegum374-blip/zenlauncher).
+
+Required Notice: Copyright The ZenLauncher project (FLICXO).
+
+They are offered under the same terms as the code they sit on: Starling's
+LGPL-3.0+ with the Starling Additional Terms, and Sunrise's PolyForm Shield 1.0.0
+with the Sunrise Additional Terms, whose Required Notice above stays as it is.
+Anyone who passes ZenLauncher on passes these lines, these terms and the notice
+with it, and the ZenLauncher name keeps pointing at this project.
+
 Licensor Line of Business: Sunrise, a Minecraft-compatible game client, server and launcher (https://github.com/sunrise-org/sunrise)
 
 # Sunrise Additional Terms 1.0

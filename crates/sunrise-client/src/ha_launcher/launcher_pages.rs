@@ -275,6 +275,11 @@ pub(super) enum Action {
     Previous,
     Profile,
     Logs,
+    /// About & Credits: the licence text, the version line, and the promise the project is
+    /// kept on (public and free).
+    AboutLicences,
+    AboutVersion,
+    AboutKeepFree,
     RecordPerformance,
     ExportPerformance,
     ExportDiagnostics,
@@ -4024,7 +4029,7 @@ impl Launcher {
                 "Settings",
             );
 
-            let cards: [(Icon, &str, &str, Action); 6] = [
+            let cards: [(Icon, &str, &str, Action); 7] = [
                 (
                     Icon::Monitor,
                     "Video Settings",
@@ -4060,6 +4065,12 @@ impl Launcher {
                     "Account",
                     "Microsoft and Xbox sign-in",
                     Action::Account,
+                ),
+                (
+                    Icon::SunriseLogo,
+                    "About & Credits",
+                    "Who made ZenLauncher, its versions and the licences they carry",
+                    Action::SettingsCat(SettingsCategory::About),
                 ),
             ];
 
@@ -5619,6 +5630,89 @@ impl Launcher {
                 ui.set_clip(None);
             }
             // Not reachable from the category grid yet.
+            SettingsCategory::About => {
+                // ZenLauncher's own credits, in the app: who made it, and the licences of the
+                // code it stands on. The names are the ones the source and the release notes
+                // carry; nothing here claims approval by Mojang, Microsoft or Starling.
+                let rows: [(&str, &str, SettingControl<'_>); 8] = [
+                    (
+                        "ZENLAUNCHER",
+                        "The app: its launcher, look, engine work and releases",
+                        SettingControl::SectionHeader("About", Icon::SunriseLogo),
+                    ),
+                    (
+                        "Made by FLICXO",
+                        "ZenLauncher's launcher shell, theme, icon, engine profile and releases \
+                         are works of the ZenLauncher project.",
+                        SettingControl::SectionHeader("Credits", Icon::Check),
+                    ),
+                    (
+                        "Built on Starling and Horizon",
+                        "Engine: Starling's Android client, from Horizon's Rust engine. Their \
+                         notices and licence text stay as they shipped them.",
+                        SettingControl::SectionHeader("Upstream", Icon::Terminal),
+                    ),
+                    (
+                        "Licence of this app",
+                        "Starling's engine is LGPL-3.0+ with Starling Additional Terms; Sunrise's \
+                         parts carry their own Required Notice. Both travel with this app.",
+                        SettingControl::Button("Licences", Action::AboutLicences, false),
+                    ),
+                    (
+                        "No Minecraft files are shipped",
+                        "ZenLauncher holds no Minecraft code, textures, sounds or other assets: \
+                         the game files are downloaded onto this phone from the player's own copy.",
+                        SettingControl::SectionHeader("Assets", Icon::Folder),
+                    ),
+                    (
+                        "Not an official Minecraft product",
+                        "Not approved by or associated with Mojang or Microsoft. Minecraft is a \
+                         trademark of Mojang Synergies AB.",
+                        SettingControl::SectionHeader("Notice", Icon::Close),
+                    ),
+                    (
+                        "This build",
+                        "Version 0.9.2 (ZenLauncher pre-release). Copy the version line when \
+                         reporting a problem.",
+                        SettingControl::Button("Version", Action::AboutVersion, false),
+                    ),
+                    (
+                        "Source and releases",
+                        "The source, the licence files and every build stay public and free for \
+                         anyone who wants to check them.",
+                        SettingControl::Button("Keep it free", Action::AboutKeepFree, false),
+                    ),
+                ];
+                let count = rows.len();
+                let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
+                self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
+                self.list_view = Some([list_top, list_bottom, max_scroll]);
+                ui.set_clip(Some([
+                    content_x - 2.0,
+                    list_top,
+                    content_w + 4.0,
+                    (list_bottom - list_top).max(1.0),
+                ]));
+                for (i, (title, sub, ctrl)) in rows.into_iter().enumerate() {
+                    let y = list_top + i as f32 * step_y - self.catalog.scroll;
+                    if y + card_h < list_top || y > list_bottom {
+                        continue;
+                    }
+                    draw_setting_card(
+                        ui,
+                        &mut self.targets,
+                        &mut self.list_targets,
+                        content_x,
+                        y,
+                        content_w,
+                        card_h,
+                        title,
+                        sub,
+                        ctrl,
+                    );
+                }
+                ui.set_clip(None);
+            }
             SettingsCategory::Overview | SettingsCategory::Account => {}
         }
     }
@@ -6605,6 +6699,28 @@ impl Launcher {
                 self.setup_destination_open = false;
                 self.exit_confirmation = false;
                 self.chooser = None;
+            }
+            Some(Action::AboutLicences) => {
+                // The licence of the code under the app, in the app: the same lines the files
+                // carry, so a copy of the APK cannot lose them.
+                self.catalog.status = "ZenLauncher: an unofficial Android launcher, built on \
+                    Starling (LGPL-3.0+ with the Starling Additional Terms) and Horizon's Rust \
+                    engine; Sunrise's parts carry their own Required Notice. Not an official \
+                    Minecraft product, not approved by or associated with Mojang or Microsoft. \
+                    No Minecraft files are included."
+                    .into();
+            }
+            Some(Action::AboutVersion) => {
+                self.catalog.status = format!(
+                    "ZenLauncher {} (pre-release) · built {} · not an official Minecraft product",
+                    env!("CARGO_PKG_VERSION"),
+                    option_env!("ZEN_BUILD_DAY").unwrap_or("2026-12"),
+                );
+            }
+            Some(Action::AboutKeepFree) => {
+                self.catalog.status = "ZenLauncher stays public and free: the source, the licence \
+                    files and every build can be checked by anyone."
+                    .into();
             }
             Some(Action::Logs) => {
                 self.catalog.status = crate::ha_launcher::diagnostics::summary(&self.home);

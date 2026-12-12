@@ -7,6 +7,12 @@ ZenLauncher is an unofficial Android fork of **Starling**, the Android port of *
 - Base commit: `f7104d9e49374e834aa0ff3b76a2b6f8a8ae1e75`
 - Horizon: https://playhorizon.dev/
 
+## Credits
+
+ZenLauncher (its launcher shell, look, icon and engine work) is made by **FLICXO**. See
+[`CREDITS.md`](CREDITS.md); the `Required Notice: Copyright The ZenLauncher project (FLICXO).`
+line in [`LICENSE`](LICENSE) is the one to pass on with any copy.
+
 ## Design direction
 
 **Zen Glass** combines three references without copying their assets:

@@ -477,6 +477,7 @@ pub enum SettingsCategory {
     Experimental,
     Diagnostics,
     Account,
+    About,
 }
 impl SettingsCategory {
     pub fn title(self) -> &'static str {
@@ -489,6 +490,7 @@ impl SettingsCategory {
             Self::Experimental => "Experimental Stuff",
             Self::Diagnostics => "Diagnostics & Logs",
             Self::Account => "Account",
+            Self::About => "About & Credits",
         }
     }
 }

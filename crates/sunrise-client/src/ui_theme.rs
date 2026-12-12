@@ -733,21 +733,35 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // Starling's name on its own app (Android), Sunrise's everywhere else.
+    // ZenLauncher's name on its own app (Android), Sunrise's everywhere else.
     let (name, tagline) = if cfg!(target_os = "android") {
-        ("Starling", "Minecraft on Android, in Rust")
+        ("ZenLauncher", "Fast  ·  Light  ·  Yours")
     } else {
         ("Sunrise", "Rust based minecraft client")
     };
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
-    ui.text_centered(
-        Face::Mono,
-        small,
-        ui.w / 2.0,
-        top + size * 1.45 + small * 0.6,
-        BOOT_LOG,
-        tagline,
-    );
+    let sub_y = top + size * 1.45 + small * 0.6;
+    ui.text_centered(Face::Mono, small, ui.w / 2.0, sub_y, BOOT_LOG, tagline);
+    // A phone's first screen: the words Mojang asks of a launcher that is not theirs, as
+    // "Minecraft is not affiliated with ZenLauncher". Wrapped to the screen's width.
+    #[cfg(target_os = "android")]
+    {
+        let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG \
+                      OR MICROSOFT.";
+        let notice_size = small * 0.8;
+        let mut y = sub_y + notice_size * 2.4;
+        for line in wrapping_lines(&ui, Face::Mono, notice_size, notice, ui.w * 0.92) {
+            ui.text_centered(
+                Face::Mono,
+                notice_size,
+                ui.w / 2.0,
+                y,
+                color::hex(0x9BA1A6, 190),
+                &line,
+            );
+            y += notice_size * 1.5;
+        }
+    }
     ui.finish();
 }
 

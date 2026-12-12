@@ -607,12 +607,22 @@ pub(crate) fn run_with(
     // Bedrock's touch buttons, fetched from Mojang once (bedrock_touch.rs) where the resources
     // came without them (prepared on a computer, or no network then): drawn from the next start,
     // or this one's if they come before its GUI atlas.
+    // ZenLauncher: off the start's path. Seventy-two files over HTTPS took four seconds of a
+    // launch the player sits through (21:32:05 to 21:32:09 in a 12.8 s start), so the fetch runs
+    // on a thread of its own: the sprites are read from the GUI atlas when it is built, which
+    // happens later than this line, and a launch that misses them keeps the launcher's own
+    // buttons until the fetch lands. The check itself is a few file reads, so it stays here.
     #[cfg(target_os = "android")]
-    if options.execution_role.is_client()
-        && vanilla_root.join("sunrise-resources.json").is_file()
-        && let Err(e) = sunrise_client_lib::android_control_assets::fetch(&vanilla_root, |_, _| {})
-    {
-        log::warn!("Original Android control textures: {e}");
+    if options.execution_role.is_client() && vanilla_root.join("sunrise-resources.json").is_file() {
+        let root = vanilla_root.clone();
+        let _ = std::thread::Builder::new()
+            .name("original controls".into())
+            .spawn(move || {
+                if let Err(e) = sunrise_client_lib::android_control_assets::fetch(&root, |_, _| {})
+                {
+                    log::warn!("Original Android control textures: {e}");
+                }
+            });
     }
     #[cfg(feature = "client")]
     if options.execution_role.is_client()

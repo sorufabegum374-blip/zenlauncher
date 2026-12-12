@@ -2140,7 +2140,9 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         accent,
     );
 
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starling");
+    // ZenLauncher's own names, as the launcher's icon and title are: the boot screen is the
+    // first thing a player sees and it was still announcing the engine and another game.
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "ZenLauncher");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,
@@ -2148,7 +2150,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         cx,
         sub_y,
         BOOT_LOG,
-        "Minecraft on Android, in Rust",
+        "Fast  ·  Light  ·  Yours",
     );
 
     // Symmetrical centered startup progress bar below the tagline
@@ -2164,6 +2166,24 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     );
     let pulse_w = prog_w * 0.56;
     ui.rounded(cx - pulse_w * 0.5, prog_y, pulse_w, 4.0, 2.0, accent);
+
+    // What Mojang asks of a launcher that is not theirs ("Minecraft is not affiliated with
+    // ZenLauncher"), at the size of the log under it: this is the first screen a player sees,
+    // and the game plays the player's own copy of Minecraft's files, so it says so there.
+    let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.";
+    let notice_size = small * 0.78;
+    let mut notice_y = prog_y + 18.0;
+    for line in wrapping_lines(&ui, Face::Mono, notice_size, notice, ui.w * 0.92) {
+        ui.text_centered(
+            Face::Mono,
+            notice_size,
+            cx,
+            notice_y,
+            color::with_alpha(BOOT_LOG, 0.75),
+            &line,
+        );
+        notice_y += notice_size * 1.5;
+    }
     ui.finish();
 }
 

@@ -57,7 +57,7 @@ pub(super) struct FilesOffer {
 pub(super) fn restart_moving_files() {
     crate::android::restart_app_saying(&sunrise_client::lang::get_or(
         "starling.restart.files",
-        "Moving your files into the Starling folder…",
+        "Moving your files into the game folder…",
     ));
 }
 
@@ -71,21 +71,21 @@ pub(super) fn texts(stage: Stage) -> [&'static str; 4] {
     match stage {
         Stage::Ask => [
             "Keep your files where you can reach them",
-            "Starling can keep your worlds, packs, mods and screenshots in a Starling folder on \
-             your phone's storage, which any file manager (and a computer over USB) opens. \
-             Android will ask you to allow access to files for that.",
+            "ZenLauncher can keep your worlds, packs, mods and screenshots in a ZenLauncher \
+             folder on your phone's storage, which any file manager (and a computer over USB) \
+             opens. Android will ask you to allow access to files for that.",
             "Set up",
             "Not now",
         ],
         Stage::Waiting => [
             "Allow access to files",
-            "Turn on the switch for Starling in the screen that opened, then come back here.",
+            "Turn on the switch for ZenLauncher in the screen that opened, then come back here.",
             "Open it again",
             "Not now",
         ],
         Stage::Restart => [
             "All set",
-            "Restart Starling to move your worlds, packs and settings into the Starling folder. \
+            "Restart ZenLauncher to move your worlds, packs and settings into its own folder. \
              It copies them first: nothing is lost.",
             "Restart now",
             "Later",

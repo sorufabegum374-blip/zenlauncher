@@ -322,7 +322,7 @@ pub fn play(installed: bool) -> Result<(), String> {
     std::fs::write(&marker, b"")
         .map_err(|error| format!("Could not save the launch request. {error}"))?;
     let message = if installed {
-        sunrise_client::lang::get_or("starling.restart.play", "Starting ZenLauncher…")
+        sunrise_client::lang::get_or("starling.restart.play", "Starting the game…")
     } else {
         sunrise_client::lang::get_or("starling.restart.setup", "Opening setup…")
     };

@@ -1072,6 +1072,20 @@ impl Graphics {
     /// Load the shared settings text already read for the registered stores.
     pub(super) fn load_text(dir: &Path, text: &str) -> Self {
         let mut g = Self::parse(text);
+        // ZenLauncher: a phone's first run. The default block-texture budget is 256 MiB, and a
+        // 2 GB phone reported 391 MiB free before the world had even opened: the atlas that
+        // budget bought was a large part of what a shader pack then ran out of memory with.
+        // The phone profile halves it once, under its own key, so a budget the player picks
+        // later in Video Settings is never overwritten.
+        let owned = dir.join("zenlauncher-graphics.txt");
+        if g.texture_budget_mib == 0 && !owned.exists() {
+            g.texture_budget_mib = 128;
+            let _ = g.save(dir);
+            let _ = fs::write(&owned, "textureBudgetMiB:128\n");
+            log::info!(
+                "ZenLauncher: phone profile, block textures' budget 256 -> 128 MiB for this device"
+            );
+        }
         g.blue_map.servers = match fs::read_to_string(dir.join(crate::bluemap::SERVERS_FILE)) {
             Ok(text) => crate::bluemap::Settings::parse_servers(&text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),

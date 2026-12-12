@@ -446,14 +446,16 @@ impl Page {
         Self::Skins,
     ];
     pub fn name(self) -> &'static str {
+        // ZenLauncher's own words, where the row of tabs shows them: a player looks for "Mods",
+        // not for a package manager's name for one, and "Skins" is the wardrobe.
         match self {
             Self::Play => "Play",
             Self::Mods => "Mods",
-            Self::Packs => "Resource Pack",
+            Self::Packs => "Textures",
             Self::Shaders => "Shaders",
-            Self::Installed => "Installed",
+            Self::Installed => "Library",
             Self::Settings => "Settings",
-            Self::Skins => "Skins",
+            Self::Skins => "Wardrobe",
         }
     }
     pub fn is_catalog(self) -> bool {

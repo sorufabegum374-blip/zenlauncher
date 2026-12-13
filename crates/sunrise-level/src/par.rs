@@ -11,6 +11,26 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     if threads <= 1 {
         return items.iter().map(f).collect();
     }
+    // The pooled path: the load's parked lanes take the indices, so a phase
+    // pays no thread starts. The order is restored below from the index the
+    // lane records, exactly as the scoped path does.
+    if sunrise_threads::pools::pools_enabled() {
+        let slots: Vec<std::sync::Mutex<Option<R>>> = (0..items.len())
+            .map(|_| std::sync::Mutex::new(None))
+            .collect();
+        sunrise_threads::pools::load_pool().run(items.len(), |i| {
+            let value = f(&items[i]);
+            *slots[i].lock().unwrap_or_else(|poison| poison.into_inner()) = Some(value);
+        });
+        return slots
+            .into_iter()
+            .map(|slot| {
+                slot.into_inner()
+                    .unwrap_or_else(|poison| poison.into_inner())
+                    .expect("every index of a phase is taken exactly once")
+            })
+            .collect();
+    }
     let next = AtomicUsize::new(0);
     let mut out: Vec<(usize, R)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)

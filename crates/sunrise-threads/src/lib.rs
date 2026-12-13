@@ -15,6 +15,10 @@ pub mod heap_sample;
 pub mod jobs;
 #[cfg(windows)]
 pub mod junction;
+/// Persistent worker pools: the lanes a load or a streaming phase borrows
+/// instead of starting threads once per phase.
+pub mod pool;
+pub mod pools;
 pub mod process_memory;
 #[cfg(target_os = "linux")]
 pub mod profile;
@@ -28,6 +32,8 @@ pub mod system_menu;
 pub mod test_game_dir;
 pub mod unwind;
 pub mod work;
+
+pub use pool::WorkerPool;
 
 use std::sync::{
     OnceLock,
@@ -90,6 +96,42 @@ pub fn par_chunks_mut_with<T: Send>(
         for slice in items.chunks_mut(chunk) {
             f(slice);
         }
+        return;
+    }
+    // The pooled path: the streaming pool hands out chunk indices, and each lane
+    // takes its chunk `&mut` from the disjoint split. Same disjointness as the
+    // scoped path (one chunk, one lane), without the thread starts.
+    if pools::pools_enabled() {
+        #[derive(Clone, Copy)]
+        struct ChunkAddr<U>(*mut U, usize);
+        let mut slices: Vec<&mut [T]> = items.chunks_mut(chunk).collect();
+        let count = slices.len();
+        // The chunks as raw addresses: the pool needs them `Sync`, and the
+        // disjointness argument below is what makes passing them to lanes sound.
+        let addrs: Vec<(*mut T, usize)> = slices
+            .iter_mut()
+            .map(|s| (s.as_mut_ptr(), s.len()))
+            .collect();
+        // SAFETY: every chunk index is taken by exactly one lane (the pool's
+        // atomic index), so no two lanes hold the same `&mut`, and the chunks
+        // cover `items`, which outlives this call. `Send` on the address list
+        // is only the transport; the aliasing rule is the index.
+        // SAFETY: a `ChunkAddr` is an address a single lane converts back to
+        // its own chunk's `&mut`; see the index argument above.
+        unsafe impl<T> Send for ChunkAddr<T> {}
+        // SAFETY: as `Send`.
+        unsafe impl<T> Sync for ChunkAddr<T> {}
+        let addrs: Vec<ChunkAddr<T>> = addrs
+            .into_iter()
+            .map(|(ptr, len)| ChunkAddr(ptr, len))
+            .collect();
+        pools::stream_pool().run(count, |index| {
+            let ChunkAddr(ptr, len) = addrs[index];
+            // SAFETY: the chunk this lane took, rebuilt from the address and
+            // length the split gave it; no other lane holds it.
+            let slice: &mut [T] = unsafe { std::slice::from_raw_parts_mut(ptr, len) };
+            f(slice);
+        });
         return;
     }
     // A helper takes a chunk whole, so no thread sees another's half of one;

@@ -1,6 +1,8 @@
-# ZenLauncher
+# Zenox Launcher
 
-ZenLauncher is an unofficial Android fork of **Starling**, the Android port of **Horizon: Minecraft Rust Edition**. The native Rust game engine and launch handoff are preserved; ZenLauncher replaces the launcher shell, visual system, app identity and media layer.
+Zenox Launcher is an unofficial Android launcher on **FURUES**, our own modified Rust engine. FURUES is Starling's Android Rust engine (itself the Android port of **Horizon: Minecraft Rust Edition**) with our work on top: the load's thread pools, the read-ahead that parses while the disk reads, the phone memory profile, and the shader and mod paths. The launcher shell, visual system, app identity and media layer are ours outright.
+
+Under the hood nothing is hidden: the Rust game engine is a modified copy of Starling's, both Required Notices stay in `LICENSE`, and `CREDITS.md` names which part is whose.
 
 - Upstream: https://github.com/starling-client/starling
 - Upstream branch: `starling`
@@ -9,8 +11,8 @@ ZenLauncher is an unofficial Android fork of **Starling**, the Android port of *
 
 ## Credits
 
-ZenLauncher (its launcher shell, look, icon and engine work) is made by **FLICXO**. See
-[`CREDITS.md`](CREDITS.md); the `Required Notice: Copyright The ZenLauncher project (FLICXO).`
+Zenox Launcher (its launcher shell, look, icon and engine work) is made by **FLICXO**. See
+[`CREDITS.md`](CREDITS.md); the `Required Notice: Copyright The Zenox Launcher project (FLICXO).`
 line in [`LICENSE`](LICENSE) is the one to pass on with any copy.
 
 ## Design direction
@@ -26,9 +28,9 @@ The bundled key art, motion backgrounds and music are original. No Minecraft cod
 ## Implemented in this branch
 
 - New default `ZenGlass` theme preset and vector `Z` brand mark.
-- ZenLauncher boot, header, window, folder, notification and app-label branding.
+- Zenox Launcher boot, header, window, folder, notification and app-label branding.
 - Independent package identity: `dev.zenlauncher.android` (dev: `.dev`).
-- Original ZenLauncher launcher icon.
+- Original Zenox Launcher launcher icon.
 - Liquid-Glass-style functional panels for navigation, account pill, control hub and primary action.
 - Three selectable, seamless **actual motion backgrounds**:
   - Night Drift — floating islands, moon and waterfall.
@@ -62,7 +64,7 @@ See `ZENLAUNCHER_PARITY.md` for the feature matrix and compatibility boundary.
 
 ## Performance scope
 
-A launcher UI cannot create in-game FPS. Horizon's performance comes from its native Rust client, no JVM/GC, native graphics backends, multithreaded world generation/lighting, efficient draw batching and lower memory use. ZenLauncher preserves that engine.
+A launcher UI cannot create in-game FPS. Horizon's performance comes from its native Rust client, no JVM/GC, native graphics backends, multithreaded world generation/lighting, efficient draw batching and lower memory use. Zenox Launcher preserves that engine.
 
 Launcher-level work in this branch:
 
@@ -87,7 +89,7 @@ Validation completed in this workspace:
 - All modified Rust files parse and pass `rustfmt`; `git diff --check` is clean.
 - Android XML resources compile with `aapt2`.
 - All Java launchers compile with `javac --release 8` and dex with D8.
-- The generated manifest reports `dev.zenlauncher.android.dev`, label `ZenLauncher Dev`, and the ZenLauncher icon.
+- The generated manifest reports `dev.zenlauncher.android.dev`, label `Zenox Launcher Dev`, and the Zenox Launcher icon.
 - Java native-method declarations match the renamed Rust JNI exports.
 - All three video packs and PCM tracks pass format/integrity checks.
 - The video WGSL shader parses and validates with the workspace's Naga version.
@@ -134,28 +136,28 @@ python3 packaging/android/build_apk.py --dev --profile dev --zip
 
 `--profile dev` is the low-memory fallback (no optimization, debug assertions, minimal debug info); prefer `quick` or `release` on adequately sized machines. If `horizon-mod-vocab` or `horizon-world` stall for hours with no compiler diagnostics, that is the sandbox/host being out of memory or paging from slow storage — give the build more RAM (or a local SSD checkout) rather than changing flags.
 
-The APK size is set by the final build (it is **not** 2 GB — 2 GB was only the sandbox's RAM). Expect a normal game-engine APK, dominated by the native library; the packaged `base.apk` with no native library (resources and dex only) was validated in-workspace, along with aapt2 badging (`dev.zenlauncher.android.dev`, `ZenLauncher Dev`, icon, SDK 26/35), static JNI symbol matching against `dev.zenlauncher.android.*`, and `compile_java`. The native library compile and on-device run are the steps to validate on your hardware.
+The APK size is set by the final build (it is **not** 2 GB — 2 GB was only the sandbox's RAM). Expect a normal game-engine APK, dominated by the native library; the packaged `base.apk` with no native library (resources and dex only) was validated in-workspace, along with aapt2 badging (`dev.zenlauncher.android.dev`, `Zenox Launcher Dev`, icon, SDK 26/35), static JNI symbol matching against `dev.zenlauncher.android.*`, and `compile_java`. The native library compile and on-device run are the steps to validate on your hardware.
 
-Microsoft sign-in requires ZenLauncher's own Azure public-client application approved for `XboxLive.signin offline_access`. Without `ZENLAUNCHER_MSA_CLIENT_ID`, the APK intentionally leaves Microsoft sign-in unconfigured; Ely.by and offline profiles remain available. Never embed a client secret in the APK.
+Microsoft sign-in requires Zenox Launcher's own Azure public-client application approved for `XboxLive.signin offline_access`. Without `ZENLAUNCHER_MSA_CLIENT_ID`, the APK intentionally leaves Microsoft sign-in unconfigured; Ely.by and offline profiles remain available. Never embed a client secret in the APK.
 
-For release signing, set `ZENLAUNCHER_ANDROID_KEYSTORE`, `ZENLAUNCHER_ANDROID_KEY_ALIAS`, `ZENLAUNCHER_ANDROID_STORE_PASSWORD` and `ZENLAUNCHER_ANDROID_KEY_PASSWORD`. Without a keystore the build uses a locally generated ZenLauncher debug key; it is not a release key.
+For release signing, set `ZENLAUNCHER_ANDROID_KEYSTORE`, `ZENLAUNCHER_ANDROID_KEY_ALIAS`, `ZENLAUNCHER_ANDROID_STORE_PASSWORD` and `ZENLAUNCHER_ANDROID_KEY_PASSWORD`. Without a keystore the build uses a locally generated Zenox Launcher debug key; it is not a release key.
 
-ZenLauncher does not check Starling's GitHub releases, send native mods to Starling's build service, or upload performance reports to Starling. Automatic updates stay off until a `ZENLAUNCHER_UPDATE_REPO=owner/repository` integration is supplied. Native mod compilation requires the player to select a compatible HTTPS build server in the game's native-mods screen. Performance reports remain local unless an operator explicitly sets `ZENLAUNCHER_PERF_REPORT_URL` to an HTTPS endpoint they control.
+Zenox Launcher does not check Starling's GitHub releases, send native mods to Starling's build service, or upload performance reports to Starling. Automatic updates stay off until a `ZENLAUNCHER_UPDATE_REPO=owner/repository` integration is supplied. Native mod compilation requires the player to select a compatible HTTPS build server in the game's native-mods screen. Performance reports remain local unless an operator explicitly sets `ZENLAUNCHER_PERF_REPORT_URL` to an HTTPS endpoint they control.
 
 ## License and fork obligations
 
 This fork follows the upstream **PolyForm Shield License 1.0 with the Starling Additional Terms**. Code published before upstream commit `97dd36553a67cbd7af3038603464f7725b9efaa0` remains under its original MIT license; dependencies retain their own licenses.
 
-Before distributing a ZenLauncher build:
+Before distributing a Zenox Launcher build:
 
 - Keep the complete source public and free of charge.
 - Do not add ads, paid tiers, paid cosmetics, pay-to-win or sign-up/payment gates.
-- Keep ZenLauncher's own name, icon and signing identity.
-- State that ZenLauncher is based on Starling and link to the upstream repository.
+- Keep Zenox Launcher's own name, icon and signing identity.
+- State that Zenox Launcher is based on Starling and link to the upstream repository.
 - Do not use Starling's sign-in, update, telemetry, mod-build or signing services unless the upstream policy explicitly permits it. A release needs its own Microsoft app registration/client ID and release signing key.
 - Preserve all required notices in `LICENSE`, `LICENSES/` and `THIRD_PARTY_NOTICES.md`.
 
-Minecraft is a trademark of Mojang Synergies AB. Minecraft code and assets belong to Mojang and Microsoft and are covered by the Minecraft EULA. ZenLauncher is not approved by or associated with Mojang or Microsoft.
+Minecraft is a trademark of Mojang Synergies AB. Minecraft code and assets belong to Mojang and Microsoft and are covered by the Minecraft EULA. Zenox Launcher is not approved by or associated with Mojang or Microsoft.
 
 ## Build base (v0.1.0-dev4 and later)
 
@@ -166,11 +168,11 @@ Changes this fork makes on top of v0.9.2, and nothing else:
 
 | File | Change |
 |---|---|
-| `packaging/android/build_apk.py` | `APPLICATION_ID = dev.zenlauncher.android`, `LABEL = ZenLauncher`, our icon, APK name `zenlauncher{kind}-{VERSION_NAME}-{abi}.apk` |
+| `packaging/android/build_apk.py` | `APPLICATION_ID = dev.zenlauncher.android`, `LABEL = Zenox Launcher`, our icon, APK name `zenlauncher{kind}-{VERSION_NAME}-{abi}.apk` |
 | `crates/sunrise-client/src/android_control_theme.rs` | `install_zen_look()`: the mint-on-blue-black page, phone type scale, 44 dp controls |
 | `crates/sunrise-client/src/sunrise_look.rs` | `give()` delegates to `install_zen_look()`, so the game and the launcher look the same |
 | `crates/sunrise-client/src/ha_launcher/launcher.rs` | calls `install_zen_look()` at startup; writes Ultra mode's `options.txt` at launch |
-| `crates/sunrise-client/src/ha_launcher/launcher_pages.rs` | the "Ultra Mode (ZenLauncher)" row and its `Action::ToggleUltra` handler |
+| `crates/sunrise-client/src/ha_launcher/launcher_pages.rs` | the "Ultra Mode (Zenox Launcher)" row and its `Action::ToggleUltra` handler |
 | `crates/sunrise-client/src/ha_launcher/catalog.rs` | `#[serde(default)] pub ultra_mode: bool` |
 | `crates/sunrise-client-gameplay/src/game/starling/native_builds.rs`, `.../ha_launcher/catalog.rs` | the staged mod host is found as `/libsunrise_mod_host.so` or `/libsunrise_android.so` |
 | `.github/workflows/build-apk.yml` | the build recipe, from upstream's own `android.yml` |

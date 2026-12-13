@@ -738,9 +738,9 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     // engine is ours, modified and credited, so it carries our name and the
     // engine's, never the base project's.
     let (name, tagline) = if cfg!(target_os = "android") {
-        ("ZenLauncher", "Fast  ·  Light  ·  Yours")
+        ("Zenox Launcher", "Fast  ·  Light  ·  Yours")
     } else {
-        ("FURUES", "ZenLauncher's Rust engine")
+        ("FURUES", "Zenox Launcher's Rust engine")
     };
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
     let sub_y = top + size * 1.45 + small * 0.6;

@@ -1202,13 +1202,20 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "ZenLauncher");
-        // The edition, in the accent, on the line under the name: "ZenLauncher" alone does not
+        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Zenox");
+        // The edition, in the accent, on the line under the name: "Zenox" alone does not
         // say which build this is, and the version beside it is the engine's.
-        ui.text(Face::SemiBold, 11.0, 54.0, 30.0, my3_accent(), "BLAST");
+        ui.text(
+            Face::SemiBold,
+            11.0,
+            54.0,
+            30.0,
+            my3_accent(),
+            "LAUNCHER · BLAST",
+        );
         // The version follows the word. Its advance is measured, not guessed: a magic offset
         // would drift with the font.
-        let version_x = 54.0 + ui.text_advance(Face::SemiBold, 11.0, "BLAST") + 6.0;
+        let version_x = 54.0 + ui.text_advance(Face::SemiBold, 11.0, "LAUNCHER · BLAST") + 6.0;
         let fitted_version = ui.fit_text(
             Face::Regular,
             11.0,
@@ -1692,7 +1699,7 @@ impl Launcher {
                         [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
-                            "Starting ZenLauncher…"
+                            "Starting Zenox Launcher…"
                         } else {
                             "Opening setup…"
                         },
@@ -1707,7 +1714,7 @@ impl Launcher {
                         } else if installed {
                             "Play Minecraft 26.3"
                         } else {
-                            "Set up ZenLauncher"
+                            "Set up Zenox Launcher"
                         },
                         Action::Play,
                         true,
@@ -2261,7 +2268,7 @@ impl Launcher {
                 x + 22.0,
                 y + 21.0,
                 my3_text(),
-                "Set up ZenLauncher",
+                "Set up Zenox Launcher",
             );
             ui.text(
                 Face::Regular,
@@ -2331,7 +2338,7 @@ impl Launcher {
                 x + 22.0,
                 y + 24.0,
                 my3_text(),
-                "Exit ZenLauncher?",
+                "Exit Zenox Launcher?",
             );
             let bw = (width - 52.0) * 0.5;
             button(
@@ -4069,7 +4076,7 @@ impl Launcher {
                 (
                     Icon::SunriseLogo,
                     "About & Credits",
-                    "Who made ZenLauncher, its versions and the licences they carry",
+                    "Who made Zenox Launcher, its FURUES engine and the licences they carry",
                     Action::SettingsCat(SettingsCategory::About),
                 ),
             ];
@@ -5471,7 +5478,7 @@ impl Launcher {
                         SettingControl::SectionHeader(active_mode_badge, Icon::Flask),
                     ),
                     (
-                        "Ultra Mode (ZenLauncher)",
+                        "Ultra Mode (Zenox)",
                         "Fast preset, 8-section view, no blur/clouds/shadows, uncapped frames, FPS readout on",
                         SettingControl::Toggle(c.ultra_mode, Action::ToggleUltra),
                     ),
@@ -5634,33 +5641,43 @@ impl Launcher {
                 // ZenLauncher's own credits, in the app: who made it, and the licences of the
                 // code it stands on. The names are the ones the source and the release notes
                 // carry; nothing here claims approval by Mojang, Microsoft or Starling.
-                let rows: [(&str, &str, SettingControl<'_>); 8] = [
+                let rows: [(&str, &str, SettingControl<'_>); 9] = [
                     (
-                        "ZENLAUNCHER",
-                        "The app: its launcher, look, engine work and releases",
+                        "ZENOX LAUNCHER",
+                        "The app: its launcher, look and releases",
                         SettingControl::SectionHeader("About", Icon::SunriseLogo),
                     ),
                     (
                         "Made by FLICXO",
-                        "ZenLauncher's launcher shell, theme, icon, engine profile and releases \
-                         are works of the ZenLauncher project.",
+                        "Zenox Launcher's launcher shell, theme, icon, engine work and releases \
+                         are works of the Zenox Launcher project.",
                         SettingControl::SectionHeader("Credits", Icon::Check),
                     ),
                     (
+                        "FURUES — our Rust engine",
+                        "The engine in this app carries our name because the changes in it are \
+                         ours: the worker pools and their pooled passes, the start-up load order, \
+                         the phone memory and texture budgets, the renderer and shader work. It is \
+                         a modified engine, not one written from nothing.",
+                        SettingControl::SectionHeader("Engine", Icon::Terminal),
+                    ),
+                    (
                         "Built on Starling and Horizon",
-                        "Engine: Starling's Android client, from Horizon's Rust engine. Their \
-                         notices and licence text stay as they shipped them.",
-                        SettingControl::SectionHeader("Upstream", Icon::Terminal),
+                        "The base is Starling's Android client on Horizon's Rust engine, then \
+                         Sunrise's. Their notices and licence text stay exactly as they shipped, \
+                         beside ours in LICENSE.",
+                        SettingControl::SectionHeader("Upstream", Icon::Check),
                     ),
                     (
                         "Licence of this app",
                         "Starling's engine is LGPL-3.0+ with Starling Additional Terms; Sunrise's \
-                         parts carry their own Required Notice. Both travel with this app.",
+                         parts carry their own Required Notice. Both travel with this app, and our \
+                         own Required Notice (Zenox Launcher project, FLICXO) sits above them.",
                         SettingControl::Button("Licences", Action::AboutLicences, false),
                     ),
                     (
                         "No Minecraft files are shipped",
-                        "ZenLauncher holds no Minecraft code, textures, sounds or other assets: \
+                        "Zenox Launcher holds no Minecraft code, textures, sounds or other assets: \
                          the game files are downloaded onto this phone from the player's own copy.",
                         SettingControl::SectionHeader("Assets", Icon::Folder),
                     ),
@@ -5672,7 +5689,8 @@ impl Launcher {
                     ),
                     (
                         "This build",
-                        "Version 0.9.2 (ZenLauncher pre-release). Copy the version line when \
+                        "Version 0.9.2 (Zenox Launcher pre-release, FURUES engine). Copy the \
+                         version line when \
                          reporting a problem.",
                         SettingControl::Button("Version", Action::AboutVersion, false),
                     ),
@@ -6312,7 +6330,7 @@ impl Launcher {
             Some(Action::GameFiles) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
                     "Game files opened. Worlds, mods, packs, shaders and reports are available here."
-                } else { "Open system Files > ZenLauncher." }.into();
+                } else { "Open system Files > Zenox Launcher." }.into();
             }
             Some(Action::WorldFiles) => {
                 let id = crate::ha_launcher::document_store::folder_id(
@@ -6321,7 +6339,7 @@ impl Launcher {
                 );
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "In Android Files, select a complete world folder, then Copy to a folder you choose."
-                } else { "Open system Files > ZenLauncher > Worlds. Copy complete world folders while the game is closed." }.into();
+                } else { "Open system Files > Zenox Launcher > Worlds. Copy complete world folders while the game is closed." }.into();
             }
             Some(Action::WorkerLimit) => self.open_chooser(chooser::Kind::WorkerLimit),
             Some(Action::ChooseWorkerLimit(limit)) => {
@@ -6362,7 +6380,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "Opened in Files. Return here after copying files.".into()
                 } else {
-                    "Open the system Files app and choose ZenLauncher.".into()
+                    "Open the system Files app and choose Zenox Launcher.".into()
                 };
             }
             Some(Action::Import(kind)) => {
@@ -6397,9 +6415,9 @@ impl Launcher {
             }
             Some(Action::Discord) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_discord() {
-                    "ZenLauncher's Discord opened."
+                    "Zenox Launcher's Discord opened."
                 } else {
-                    "No app available to open ZenLauncher's Discord."
+                    "No app available to open Zenox Launcher's Discord."
                 }
                 .into();
             }
@@ -6703,24 +6721,26 @@ impl Launcher {
             Some(Action::AboutLicences) => {
                 // The licence of the code under the app, in the app: the same lines the files
                 // carry, so a copy of the APK cannot lose them.
-                self.catalog.status = "ZenLauncher: an unofficial Android launcher, built on \
+                self.catalog.status =
+                    "Zenox Launcher: an unofficial Android launcher on FURUES, built on \
                     Starling (LGPL-3.0+ with the Starling Additional Terms) and Horizon's Rust \
                     engine; Sunrise's parts carry their own Required Notice. Not an official \
                     Minecraft product, not approved by or associated with Mojang or Microsoft. \
                     No Minecraft files are included."
-                    .into();
+                        .into();
             }
             Some(Action::AboutVersion) => {
                 self.catalog.status = format!(
-                    "ZenLauncher {} (pre-release) · built {} · not an official Minecraft product",
+                    "Zenox Launcher {} (pre-release, FURUES engine) · built {} · not an official Minecraft product",
                     env!("CARGO_PKG_VERSION"),
                     option_env!("ZEN_BUILD_DAY").unwrap_or("2026-12"),
                 );
             }
             Some(Action::AboutKeepFree) => {
-                self.catalog.status = "ZenLauncher stays public and free: the source, the licence \
+                self.catalog.status =
+                    "Zenox Launcher stays public and free: the source, the licence \
                     files and every build can be checked by anyone."
-                    .into();
+                        .into();
             }
             Some(Action::Logs) => {
                 self.catalog.status = crate::ha_launcher::diagnostics::summary(&self.home);
@@ -6741,7 +6761,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
                     "Opened Reports folder in system Files.".into()
                 } else {
-                    "Reports are saved in ZenLauncher's diagnostics.".into()
+                    "Reports are saved in Zenox Launcher's diagnostics.".into()
                 };
             }
             Some(Action::ToggleOpenDirectly) => {
@@ -6757,11 +6777,11 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
                     format!(
-                        "ZenLauncher now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
+                        "Zenox Launcher now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
                         self.catalog.config.profile + 1
                     )
                 } else {
-                    "ZenLauncher opens in the launcher.".into()
+                    "Zenox Launcher opens in the launcher.".into()
                 };
             }
             Some(Action::ToggleLauncherAnimations) => {

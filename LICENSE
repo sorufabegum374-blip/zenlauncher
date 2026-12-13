@@ -1,19 +1,35 @@
 Required Notice: Copyright The Sunrise contributors (https://github.com/sunrise-org/sunrise)
 
-ZenLauncher additions
-=====================
+Zenox Launcher (FURUES engine) additions
+========================================
 
-The ZenLauncher launcher shell, visual system, icon and engine work (this fork's
-diff against Starling) are the work of the ZenLauncher project (FLICXO,
-https://github.com/sorufabegum374-blip/zenlauncher).
+Zenox Launcher is the work of the Zenox Launcher project (FLICXO,
+https://github.com/sorufabegum374-blip/zenlauncher). FURUES is that project's
+own name for the Rust engine this launcher runs, and the modifications in it are
+ours:
 
-Required Notice: Copyright The ZenLauncher project (FLICXO).
+  1. the launcher shell, the visual system, the icon and the boot screen;
+  2. the engine work: the persistent worker pools and their pooled parallel
+     passes, the load-order and startup work, the phone memory and texture
+     budgets, the renderer and shader-path changes, and every other change this
+     repository carries over its base;
+  3. the Zenox Launcher name, the FURUES name and their marks.
 
-They are offered under the same terms as the code they sit on: Starling's
-LGPL-3.0+ with the Starling Additional Terms, and Sunrise's PolyForm Shield 1.0.0
-with the Sunrise Additional Terms, whose Required Notice above stays as it is.
-Anyone who passes ZenLauncher on passes these lines, these terms and the notice
-with it, and the ZenLauncher name keeps pointing at this project.
+FURUES is a modified engine, not a new one written from nothing: it is the
+Starling and Sunrise Rust engine with our changes on top.
+
+Required Notice: Copyright Zenox Launcher project (FLICXO).
+
+Those additions are offered under the same terms as the code they sit on:
+Starling's LGPL-3.0+ with the Starling Additional Terms, and Sunrise's PolyForm
+Shield 1.0.0 with the Sunrise Additional Terms, whose Required Notice above
+stays exactly as it is and is not replaced by ours.
+
+Anyone who passes Zenox Launcher or FURUES on — modified or not, as a whole or
+in part — passes these lines, these terms and both notices with it, keeps the
+credit visible in the app (Settings > About & Credits), and does not present the
+work as their own or as the base project's. The Zenox Launcher and FURUES names
+keep pointing at this project, and the base projects keep pointing at theirs.
 
 Licensor Line of Business: Sunrise, a Minecraft-compatible game client, server and launcher (https://github.com/sunrise-org/sunrise)
 

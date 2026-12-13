@@ -971,6 +971,29 @@ impl<'a> Ui<'a> {
         })
     }
 
+    /// The largest size at or below `size` at which `text` fits `width`, so a
+    /// name that must be read whole is drawn smaller instead of cut short.
+    /// Uses the same advances `fit_text` does; a width that cannot hold the text
+    /// even at `min` returns `min`.
+    pub fn fit_size(&self, face: Face, size: f32, text: &str, width: f32, min: f32) -> f32 {
+        if text.is_empty() || width <= 0.0 {
+            return size;
+        }
+        if self.text_advance(face, size, text) <= width {
+            return size;
+        }
+        let (mut low, mut high) = (min.min(size), size);
+        for _ in 0..6 {
+            let mid = (low + high) * 0.5;
+            if self.text_advance(face, mid, text) <= width {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        low
+    }
+
     pub fn fit_text(&self, face: Face, size: f32, text: &str, width: f32) -> String {
         if text.is_empty() || width <= 0.0 {
             return String::new();

@@ -578,8 +578,10 @@ fn draw_setting_card(
     right_control: SettingControl<'_>,
 ) {
     if let SettingControl::SectionHeader(badge, icon) = right_control {
-        ui.rounded(x, y + 6.0, w, h - 10.0, 16.0, my3_surface());
-        ui.border(x, y + 6.0, w, h - 10.0, 16.0, my3_border());
+        // A settings section is a plate, not a card: the two cut corners are the
+        // launcher's own shape (ui_theme::Ui::bevel), and they say where a
+        // section starts without a rule across the page.
+        plate(ui, x, y + 6.0, w, h - 10.0);
         ui.rounded(x + 12.0, y + 13.0, 34.0, 34.0, 11.0, my3_accent_soft());
         ui.icon(icon, x + 20.0, y + 21.0, 18.0, my3_accent());
         let text_max = (w - 170.0).max(90.0);
@@ -822,6 +824,25 @@ fn page_icon(page: Page) -> Icon {
         Page::Settings => Icon::Settings,
         Page::Skins => Icon::Installed,
     }
+}
+
+/// A plate: the launcher's panel shape, filled and edged, at the one cut the
+/// launcher uses. Pages draw sections and sheets with this, so every panel on a
+/// page has the same corner and the same edge weight.
+fn plate(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
+    ui.bevel(x, y, w, h, PLATE_CUT, my3_surface());
+    ui.bevel_border(x, y, w, h, PLATE_CUT, my3_border());
+}
+
+/// The cut, in dp. Small next to a 40 dp row: enough to see, not enough to
+/// take a row's height.
+const PLATE_CUT: f32 = 14.0;
+
+/// A raised plate: the same shape over the page's own ground, for the one panel
+/// a screen leads with.
+fn plate_raised(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
+    ui.bevel(x, y, w, h, PLATE_CUT, my3_card_bg());
+    ui.bevel_border(x, y, w, h, PLATE_CUT, my3_card_border());
 }
 
 fn icon_action_button(
@@ -1163,6 +1184,9 @@ impl Launcher {
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
+        // Zenox Launcher: the brand leads, so it sits on its own cut plate — the
+        // launcher's shape (ui_theme::Ui::bevel) — rather than on the bare page.
+        plate_raised(ui, 10.0, 5.0, 34.0, 40.0);
         ui.sunrise_logo(18.0, 12.0, 28.0);
         let account_name = self
             .login
@@ -1202,9 +1226,23 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Zenox");
-        // The edition, in the accent, on the line under the name: "Zenox" alone does not
-        // say which build this is, and the version beside it is the engine's.
+        // The full name, measured before it is drawn: the plate is cut to the
+        // word, so a phone that is narrower gets a smaller word, never a
+        // shortened one.
+        let name_size = ui.fit_size(Face::SemiBold, 16.0, "Zenox Launcher", brand_w - 30.0, 12.0);
+        let name_w = ui.text_advance(Face::SemiBold, name_size, "Zenox Launcher");
+        plate(ui, 48.0, 4.0, name_w + 16.0, 42.0);
+        ui.text(
+            Face::SemiBold,
+            name_size,
+            54.0,
+            10.0,
+            my3_text(),
+            "Zenox Launcher",
+        );
+        // The edition, in the accent, on the line under the name: the name alone
+        // does not say which build this is, and the version beside it is the
+        // engine's.
         ui.text(
             Face::SemiBold,
             11.0,

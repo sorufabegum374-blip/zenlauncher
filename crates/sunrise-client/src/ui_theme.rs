@@ -535,6 +535,93 @@ impl<'a> Ui<'a> {
         self.corners(x0, y0, x1, y1, r, true, color);
     }
 
+    /// A panel with two corners cut: the top-left and the bottom-right, by
+    /// `cut` dp. The pair that is left stays square, which is what makes the
+    /// shape read as a plate set down at an angle rather than a rounded card.
+    ///
+    /// Cut corners cost one quad each; the shape is drawn as three bands, so a
+    /// page of these is no heavier than the rounded cards it replaces on the
+    /// phone's GPU (the target device draws the whole launcher in one batch).
+    pub fn bevel(&mut self, x: f32, y: f32, w: f32, h: f32, cut: f32, color: u32) {
+        if color >> 24 == 0 {
+            return;
+        }
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + w),
+            self.px_y(y + h),
+        );
+        let cut = (cut * self.density)
+            .round()
+            .min(((x1 - x0) / 2.0).floor())
+            .min(((y1 - y0) / 2.0).floor())
+            .max(0.0);
+        if cut < 1.0 {
+            self.raw_fill(x0, y0, x1, y1, color);
+            return;
+        }
+        // Bottom band: full width, from the top corner's end to the bottom.
+        self.raw_fill(x0, y0 + cut, x1, y1 - cut, color);
+        // Top band: from after the cut to the far edge.
+        self.raw_fill(x0 + cut, y0, x1, y0 + cut, color);
+        // Bottom band: from the near edge to before the bottom-right cut.
+        self.raw_fill(x0, y1 - cut, x1 - cut, y1, color);
+        // And the two cut corners, one triangle each.
+        self.triangle([[x0 + cut, y0], [x0, y0 + cut], [x0, y0]], color);
+        self.triangle([[x1 - cut, y1], [x1, y1 - cut], [x1, y1]], color);
+    }
+
+    /// A one-pixel outline of [`Self::bevel`]: the same six edges, drawn as
+    /// hairlines so a filled plate and its edge never disagree.
+    pub fn bevel_border(&mut self, x: f32, y: f32, w: f32, h: f32, cut: f32, color: u32) {
+        if color >> 24 == 0 {
+            return;
+        }
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + w),
+            self.px_y(y + h),
+        );
+        let cut = (cut * self.density)
+            .round()
+            .min(((x1 - x0) / 2.0).floor())
+            .min(((y1 - y0) / 2.0).floor())
+            .max(0.0);
+        // Long edges.
+        self.raw_fill(x0 + cut, y0, x1, y0 + 1.0, color);
+        self.raw_fill(x0, y0 + cut, x0 + 1.0, y1 - cut, color);
+        self.raw_fill(x1 - 1.0, y0 + cut, x1, y1 - cut, color);
+        self.raw_fill(x0 + cut, y1 - 1.0, x1 - cut, y1, color);
+        // The cuts, as a hairline each: a thin quad along the diagonal.
+        if cut >= 1.0 {
+            self.triangle(
+                [[x0 + cut, y0], [x0 + 1.0 + cut, y0], [x0, y0 + cut]],
+                color,
+            );
+            self.triangle(
+                [[x1 - cut, y1], [x1 - 1.0 - cut, y1], [x1, y1 - cut]],
+                color,
+            );
+        }
+    }
+
+    /// A solid triangle in dp, snapped to physical pixels.
+    fn triangle(&mut self, p: [[f32; 2]; 3], color: u32) {
+        let s = self.scale;
+        self.batch.quad(
+            [
+                [p[0][0] / s, p[0][1] / s],
+                [p[1][0] / s, p[1][1] / s],
+                [p[2][0] / s, p[2][1] / s],
+                [p[2][0] / s, p[2][1] / s],
+            ],
+            [[0.0, 0.0]; 4],
+            color,
+        );
+    }
+
     // ---- text ----
     /// `text` laid out at `px` pixels to the em: its advance in physical pixels.
     /// `§` codes are dropped (the design system keeps its own colours). A

@@ -9,7 +9,17 @@ use serde::de::{Deserialize, DeserializeOwned};
 use std::{fs, io, path::Path};
 
 /// `path`'s bytes; an I/O error names the file.
+///
+/// A read the startup prefetcher already made is taken from its cache instead:
+/// the same bytes, without the wait, and a cache miss falls back to the read
+/// below, so this path is never slower than it was. `SUNRISE_PREFETCH=off`
+/// turns the whole thing off.
 pub fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
+    if sunrise_threads::prefetch::enabled() {
+        if let Some(hit) = sunrise_threads::prefetch::preloader().take(path) {
+            return Ok(hit.bytes);
+        }
+    }
     fs::read(path).map_err(|e| named(path, e))
 }
 

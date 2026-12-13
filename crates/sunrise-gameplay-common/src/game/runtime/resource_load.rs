@@ -333,6 +333,21 @@ pub fn load_core<P: CorePresentation>(
 ) -> std::result::Result<std::result::Result<(CoreTables, P::Output), String>, String> {
     let role = load_role.execution;
     let root = resources.prepared();
+    // Read ahead: the core tables are a chain of read-then-parse over these
+    // files, and the reader pulls the next ones while the workers parse this
+    // one, so the disk and the cores work together. A file the reader has not
+    // reached is read where it is, as before (sunrise_threads::prefetch).
+    let ahead: Vec<std::path::PathBuf> = [
+        "block-behaviours.json",
+        "block-tags.json",
+        "sunrise-resources.json",
+        "item-behaviours.json",
+        "sound-events.json",
+    ]
+    .iter()
+    .map(|name| root.join(name))
+    .collect();
+    sunrise_threads::prefetch::prefetch(ahead);
     let (assets, mut early) = P::alongside_assets(resources, parallel, || {
         startup::time("core.assets", || Assets::load(root))
     });

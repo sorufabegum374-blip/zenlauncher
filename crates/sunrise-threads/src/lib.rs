@@ -19,6 +19,8 @@ pub mod junction;
 /// instead of starting threads once per phase.
 pub mod pool;
 pub mod pools;
+/// Reading a load's files ahead of the workers that parse them.
+pub mod prefetch;
 pub mod process_memory;
 #[cfg(target_os = "linux")]
 pub mod profile;

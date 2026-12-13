@@ -733,11 +733,14 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // ZenLauncher's name on its own app (Android), Sunrise's everywhere else.
+    // ZenLauncher's name on its own app (Android) over its own engine, whose
+    // name goes where Sunrise's "Rust based minecraft client" stood: the
+    // engine is ours, modified and credited, so it carries our name and the
+    // engine's, never the base project's.
     let (name, tagline) = if cfg!(target_os = "android") {
         ("ZenLauncher", "Fast  ·  Light  ·  Yours")
     } else {
-        ("Sunrise", "Rust based minecraft client")
+        ("FURUES", "ZenLauncher's Rust engine")
     };
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
     let sub_y = top + size * 1.45 + small * 0.6;

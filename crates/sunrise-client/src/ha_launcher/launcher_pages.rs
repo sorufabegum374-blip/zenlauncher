@@ -103,7 +103,7 @@ pub struct AnimState {
     pub intro_start: Option<std::time::Instant>,
     pub intro_elapsed: f32,
     pub intro_done: bool,
-    /// ZenLauncher: the launcher's first frames were slow (a busy phone), so the intro is
+    /// Zenox Launcher: the launcher's first frames were slow (a busy phone), so the intro is
     /// shorter than on a phone that settled at once.
     pub slow_start: bool,
 }
@@ -132,7 +132,7 @@ impl Default for AnimState {
     }
 }
 
-/// ZenLauncher: the intro's length on a phone whose first frames settled at once, and on one
+/// Zenox Launcher: the intro's length on a phone whose first frames settled at once, and on one
 /// that was still busy. Both end with the same dissolve; only the hold is shorter.
 const INTRO_FAST: f32 = 1.35;
 const INTRO_SLOW: f32 = 0.55;
@@ -151,7 +151,7 @@ impl AnimState {
         self.intro_elapsed = now.duration_since(intro_t0).as_secs_f32();
         let frame_dt = now.duration_since(self.last_tick).as_secs_f32();
         let raw_dt = frame_dt.clamp(0.001, 0.08);
-        // ZenLauncher: a launch frame that took longer than a fast phone's is the signal that
+        // Zenox Launcher: a launch frame that took longer than a fast phone's is the signal that
         // this one is busy, and that the intro should not hold the Play page back.
         if !self.intro_done && frame_dt > 0.09 {
             self.slow_start = true;
@@ -355,9 +355,9 @@ pub(super) enum Action {
     OpenReportsFolder,
     // Experimental settings actions
     ToggleSuperPerf,
-    /// ZenLauncher's Ultra: the fastest preset, and the one that shows the frame rate.
+    /// Zenox Launcher's Ultra: the fastest preset, and the one that shows the frame rate.
     ToggleUltra,
-    /// ZenLauncher Blast Edition: Ultra plus the far-terrain and culling keys.
+    /// Zenox Launcher Blast Edition: Ultra plus the far-terrain and culling keys.
     ToggleBlast,
     ToggleBatteryPerf,
     ToggleMaxFpsMode,
@@ -484,7 +484,7 @@ pub(super) fn button_rounded(
     } else {
         15.0
     };
-    // A label ending in " v" opens a list (ZenLauncher's convention): the "v" is drawn as a
+    // A label ending in " v" opens a list (Zenox Launcher's convention): the "v" is drawn as a
     // chevron at the right, not as a letter after the text.
     let dropdown = label.strip_suffix(" v");
     let label = dropdown.unwrap_or(label);
@@ -1494,7 +1494,7 @@ impl Launcher {
                         "Everything is ready to play.".to_owned(),
                     )
                 };
-                // ZenLauncher: last run's own numbers, where the player looks before pressing
+                // Zenox Launcher: last run's own numbers, where the player looks before pressing
                 // Play. The file is the game's (`telemetry.rs`); an empty one means "not yet".
                 let measured = {
                     let dir = self.catalog.config.game_home(&self.home);
@@ -1551,7 +1551,7 @@ impl Launcher {
                     );
                 }
 
-                // ZenLauncher: the two switches a phone owner reaches for most, one tap away on
+                // Zenox Launcher: the two switches a phone owner reaches for most, one tap away on
                 // the page they open to play. The same actions the Performance page runs, so a
                 // pill lit here and a mode set there can never disagree.
                 let mut pill_x = content_x + 2.0;
@@ -1758,7 +1758,7 @@ impl Launcher {
                     "Resource Packs"
                 },
             );
-            // ZenLauncher: Mods gets the same two-source switch shader packs have. Starling's
+            // Zenox Launcher: Mods gets the same two-source switch shader packs have. Starling's
             // Mods page listed its own registry alone, which is why a player saw about a hundred
             // mods and no way to reach the thousands on Modrinth; the switch, its config field
             // and its action were all already here, only the row that draws them was gated.
@@ -2408,7 +2408,7 @@ impl Launcher {
         }
         crate::ha_launcher::documents::draw_ui(&mut ui);
         if !self.anim.intro_done {
-            // ZenLauncher: the intro is a decoration, not a wait. It plays while the launcher's
+            // Zenox Launcher: the intro is a decoration, not a wait. It plays while the launcher's
             // first frames settle, and it leaves early when the phone is busy: a shorter intro
             // never delays the Play page, a longer one always does.
             let intro_len = if self.anim.slow_start {
@@ -5638,7 +5638,7 @@ impl Launcher {
             }
             // Not reachable from the category grid yet.
             SettingsCategory::About => {
-                // ZenLauncher's own credits, in the app: who made it, and the licences of the
+                // Zenox Launcher's own credits, in the app: who made it, and the licences of the
                 // code it stands on. The names are the ones the source and the release notes
                 // carry; nothing here claims approval by Mojang, Microsoft or Starling.
                 let rows: [(&str, &str, SettingControl<'_>); 9] = [

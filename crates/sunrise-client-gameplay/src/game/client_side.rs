@@ -2266,7 +2266,7 @@ impl ClientState {
             smooth_camera: false,
             vanilla_mappings: effects.vanilla_mappings,
             was_playing: false,
-            // ZenLauncher: a phone has no F3, and the pad route needs a controller, so the frame
+            // Zenox Launcher: a phone has no F3, and the pad route needs a controller, so the frame
             // rate could never be turned on before. The launcher asks for it when its Ultra or
             // Super Performance mode is on, by writing `zenlauncher.showFps:true` to the
             // `sunrise.txt` the launcher writes (beside `options.txt`, in the game folder).

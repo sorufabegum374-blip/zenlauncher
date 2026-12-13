@@ -1072,7 +1072,7 @@ impl Graphics {
     /// Load the shared settings text already read for the registered stores.
     pub(super) fn load_text(dir: &Path, text: &str) -> Self {
         let mut g = Self::parse(text);
-        // ZenLauncher: a phone's first run. The default block-texture budget is 256 MiB, and a
+        // Zenox Launcher: a phone's first run. The default block-texture budget is 256 MiB, and a
         // 2 GB phone reported 391 MiB free before the world had even opened: the atlas that
         // budget bought was a large part of what a shader pack then ran out of memory with.
         // The phone profile halves it once, under its own key, so a budget the player picks
@@ -1083,7 +1083,7 @@ impl Graphics {
             let _ = g.save(dir);
             let _ = fs::write(&owned, "textureBudgetMiB:128\n");
             log::info!(
-                "ZenLauncher: phone profile, block textures' budget 256 -> 128 MiB for this device"
+                "Zenox Launcher: phone profile, block textures' budget 256 -> 128 MiB for this device"
             );
         }
         g.blue_map.servers = match fs::read_to_string(dir.join(crate::bluemap::SERVERS_FILE)) {

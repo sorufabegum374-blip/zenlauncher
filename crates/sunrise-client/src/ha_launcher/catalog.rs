@@ -113,12 +113,12 @@ pub struct Config {
     pub ui_scale_percent: u32,
     #[serde(default)]
     pub super_perf_mode: bool,
-    /// ZenLauncher's "Ultra": the fastest preset the launcher has, not a lower one. Turns the
+    /// Zenox Launcher's "Ultra": the fastest preset the launcher has, not a lower one. Turns the
     /// settings that cost frames off, keys the frame budget to the display, and shows the frame
     /// rate so the gain is visible (`launcher.rs::write_ultra_game_options`).
     #[serde(default)]
     pub ultra_mode: bool,
-    /// ZenLauncher Blast Edition: Ultra's preset plus the far-terrain and culling keys a phone
+    /// Zenox Launcher Blast Edition: Ultra's preset plus the far-terrain and culling keys a phone
     /// actually feels. Off unless the player turns it on.
     #[serde(default)]
     pub blast_mode: bool,
@@ -405,7 +405,7 @@ impl Config {
                 _ => {}
             }
         }
-        // ZenLauncher: the play profile a phone starts on. The engine's own default is a
+        // Zenox Launcher: the play profile a phone starts on. The engine's own default is a
         // desktop's 12 chunks of render and simulation distance, which on a 2 GB phone is 144
         // columns generated, lit and meshed before the world shows (8 chunks is 64: 2.25x
         // less work, and the usual phone setting). Written once, as its own key, so a distance
@@ -446,7 +446,7 @@ impl Page {
         Self::Skins,
     ];
     pub fn name(self) -> &'static str {
-        // ZenLauncher's own words, where the row of tabs shows them: a player looks for "Mods",
+        // Zenox Launcher's own words, where the row of tabs shows them: a player looks for "Mods",
         // not for a package manager's name for one, and "Skins" is the wardrobe.
         match self {
             Self::Play => "Play",
@@ -1740,7 +1740,7 @@ impl Catalog {
         let source = match self.page {
             Page::Packs => browser::SourceId::Modrinth,
             Page::Shaders => self.config.shader_source.source(),
-            // ZenLauncher: the player chooses. Modrinth's mods are Java mods, which this game
+            // Zenox Launcher: the player chooses. Modrinth's mods are Java mods, which this game
             // cannot run, but its native ones ship as `.smod` beside them, and the store's own
             // registry is small enough that a search there alone reads as "only 100 mods".
             Page::Mods => self.config.mod_source.source(),

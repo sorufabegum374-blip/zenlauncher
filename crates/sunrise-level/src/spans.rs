@@ -635,11 +635,11 @@ pub mod startup {
         static THREAD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     }
 
-    /// ZenLauncher: a trace path for a host that cannot set `SUNRISE_STARTUP_TRACE`
+    /// Zenox Launcher: a trace path for a host that cannot set `SUNRISE_STARTUP_TRACE`
     /// (a phone's launcher), set before [`init`]. The variable wins when both are given.
     static PATH: OnceLock<std::path::PathBuf> = OnceLock::new();
 
-    /// ZenLauncher: write the trace to `path` when the variable names none: ignored once
+    /// Zenox Launcher: write the trace to `path` when the variable names none: ignored once
     /// [`init`] has opened the sink.
     pub fn set_path(path: std::path::PathBuf) {
         let _ = PATH.set(path);

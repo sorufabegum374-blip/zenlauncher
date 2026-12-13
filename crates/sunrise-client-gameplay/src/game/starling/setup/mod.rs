@@ -28,7 +28,7 @@ enum Step {
     /// game's files are where a player can reach them, and a bug report's log with them.
     #[cfg(target_os = "android")]
     Folder(super::files_offer::Stage),
-    /// ZenLauncher is on the phone: its worlds and resource packs can come over
+    /// Zenox Launcher is on the phone: its worlds and resource packs can come over
     /// (SunriseImport.java). True once its folder was asked for: they are arriving.
     #[cfg(target_os = "android")]
     Sunrise(bool),
@@ -86,7 +86,7 @@ enum Action {
     /// Not now (asked again on the title screen only if not turned down), or Later.
     #[cfg(target_os = "android")]
     FolderLater,
-    /// ZenLauncher's folder in the system's picker (again, if the player came back without
+    /// Zenox Launcher's folder in the system's picker (again, if the player came back without
     /// picking it).
     #[cfg(target_os = "android")]
     Sunrise,
@@ -139,7 +139,7 @@ pub struct Setup {
     /// The Starling folder put off for this start (Later).
     #[cfg(target_os = "android")]
     folder_later: bool,
-    /// Whether ZenLauncher is installed, asked of Android once.
+    /// Whether Zenox Launcher is installed, asked of Android once.
     #[cfg(target_os = "android")]
     sunrise_installed: Cell<Option<bool>>,
     /// Its folder asked for: its worlds and packs are on their way to the import inbox.
@@ -343,9 +343,9 @@ fn folder_offer(setup: &Setup) -> Option<super::files_offer::Stage> {
     })
 }
 
-/// Written once the player answered ZenLauncher's offer (Next or Skip here, Done or Not now
+/// Written once the player answered Zenox Launcher's offer (Next or Skip here, Done or Not now
 /// over the title, game/files_offer.rs): it is not made again. It came back on every start until
-/// the worlds came over, and a player keeping ZenLauncher installed saw it every time.
+/// the worlds came over, and a player keeping Zenox Launcher installed saw it every time.
 #[cfg(target_os = "android")]
 pub(super) fn sunrise_answered() -> std::path::PathBuf {
     sunrise_client::logging::private_home().join("sunrise-android-import-answered")
@@ -356,7 +356,7 @@ pub(super) fn sunrise_answered() -> std::path::PathBuf {
 pub(super) static SUNRISE_LATER: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-/// Whether to offer ZenLauncher's worlds and packs: it is installed, and not answered yet.
+/// Whether to offer Zenox Launcher's worlds and packs: it is installed, and not answered yet.
 #[cfg(target_os = "android")]
 fn sunrise_offer(setup: &Setup) -> bool {
     if sunrise_answered().exists() || SUNRISE_LATER.load(std::sync::atomic::Ordering::Relaxed) {
@@ -426,7 +426,7 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 .into(),
             None,
         ),
-        Step::Start => ("Set up ZenLauncher", tr("setup.intro"), None),
+        Step::Start => ("Set up Zenox Launcher", tr("setup.intro"), None),
         Step::Offline => (
             "Are you sure?",
             "You will not be able to play on most servers! We highly recommend signing in with \
@@ -434,8 +434,8 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 .into(),
             None,
         ),
-        Step::Talking(message) => ("Set up ZenLauncher", message.clone(), None),
-        Step::AccountForm => ("Set up ZenLauncher", String::new(), None),
+        Step::Talking(message) => ("Set up Zenox Launcher", message.clone(), None),
+        Step::AccountForm => ("Set up Zenox Launcher", String::new(), None),
         Step::Code { link, .. } => (
             "Sign in with Microsoft",
             format!("On {link}, enter this code:"),
@@ -491,18 +491,18 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
         Step::Unpacking => ("Preparing the game", "Unpacking Java.".into(), None),
         Step::Preparing(line) => (
             "Preparing the game",
-            "This takes a few minutes. Keep ZenLauncher open.".into(),
+            "This takes a few minutes. Keep Zenox Launcher open.".into(),
             Some(line.clone()),
         ),
         #[cfg(target_os = "android")]
         Step::StartupScreen { error, .. } => (
-            "ZenLauncher is ready",
-            "Open the launcher or go straight to the game. ZenLauncher remembers your choice. Change it anytime in Settings > Launcher."
+            "Zenox Launcher is ready",
+            "Open the launcher or go straight to the game. Zenox Launcher remembers your choice. Change it anytime in Settings > Launcher."
                 .into(),
             error.clone(),
         ),
         Step::Done => (
-            "Starting ZenLauncher",
+            "Starting Zenox Launcher",
             "The game files are ready.".into(),
             None,
         ),
@@ -981,7 +981,7 @@ impl Loading {
             .pond
             .set(pond.map(|_| [0.0, below, w, h - below]));
         // The inbox's banner over it all, since the setup polls the inbox too: what its file
-        // picker, or ZenLauncher's folder, added.
+        // picker, or Zenox Launcher's folder, added.
         self.imports.draw(atlas, batch);
     }
 

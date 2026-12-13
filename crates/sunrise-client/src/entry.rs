@@ -123,7 +123,7 @@ pub fn start(
         _capture,
     } = startup;
     runtime_environment::capture(&launch);
-    // ZenLauncher: a phone's big.LITTLE chip reports every core and nothing here can tell its
+    // Zenox Launcher: a phone's big.LITTLE chip reports every core and nothing here can tell its
     // little half from its big half. Workers on a little core are slow enough to hold the frame
     // and server threads waiting, and they heat the cluster that then throttles the big cores
     // with them. Only the *streaming* pool is capped: `sunrise-level/par.rs` reads
@@ -170,7 +170,7 @@ pub fn start(
     sunrise_hooks::engine::seal();
     // The text crates ship (`sunrise_hooks::lang`), loaded with the game's own languages.
     sunrise_game_data::lang::install_crate_files(sunrise_hooks::lang::engine::all());
-    // ZenLauncher: the start's timeline, written for the player's own report. Upstream only
+    // Zenox Launcher: the start's timeline, written for the player's own report. Upstream only
     // writes it when `SUNRISE_STARTUP_TRACE` names a file, which a phone cannot set; the
     // launcher cannot measure what it cannot see either, and the local file costs one open and
     // then one line per named step. `zenlauncher.startupTrace` in `sunrise.txt` turns it off.

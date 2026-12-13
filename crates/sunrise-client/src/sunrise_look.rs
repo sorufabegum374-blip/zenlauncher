@@ -5,7 +5,7 @@
 //! executable to call.
 use sunrise_client_gameplay::theme;
 
-/// Give the engine ZenLauncher's look; call it once, before the first window opens.
+/// Give the engine Zenox Launcher's look; call it once, before the first window opens.
 pub(crate) fn give() {
     sunrise_client::window::set_icon_png(theme::ICON_PNG);
     // The colours, the type scale and the plates live beside the widgets they style

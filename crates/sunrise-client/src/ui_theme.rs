@@ -733,7 +733,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // ZenLauncher's name on its own app (Android) over its own engine, whose
+    // Zenox Launcher's name on its own app (Android) over its own engine, whose
     // name goes where Sunrise's "Rust based minecraft client" stood: the
     // engine is ours, modified and credited, so it carries our name and the
     // engine's, never the base project's.
@@ -746,7 +746,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(Face::Mono, small, ui.w / 2.0, sub_y, BOOT_LOG, tagline);
     // A phone's first screen: the words Mojang asks of a launcher that is not theirs, as
-    // "Minecraft is not affiliated with ZenLauncher". Wrapped to the screen's width.
+    // "Minecraft is not affiliated with Zenox Launcher". Wrapped to the screen's width.
     #[cfg(target_os = "android")]
     {
         let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG \

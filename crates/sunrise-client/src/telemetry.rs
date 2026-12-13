@@ -134,7 +134,7 @@ impl Session {
         }
     }
 
-    /// ZenLauncher: writes the start's two numbers to `zenlauncher-loadtime.txt` beside
+    /// Zenox Launcher: writes the start's two numbers to `zenlauncher-loadtime.txt` beside
     /// `options.txt`, whether or not the player shares performance statistics - the launcher
     /// shows them on its Performance page. Each is written once, as soon as it is known.
     fn write_load_times(&self) {

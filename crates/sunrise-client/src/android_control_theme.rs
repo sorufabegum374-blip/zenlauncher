@@ -16,7 +16,7 @@ use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 
-/// ZenLauncher's accent family: violet on a near-black page, the icon's own colour. Sunrise's violet stays untouched in
+/// Zenox Launcher's accent family: violet on a near-black page, the icon's own colour. Sunrise's violet stays untouched in
 /// `sunrise-theme` (the game's own menus keep it); only the launcher's overlay look is set here.
 const ZEN_ACCENT: u32 = 0x9320f8;
 const ZEN_ACCENT_HI: u32 = 0xc08bff;
@@ -28,7 +28,7 @@ const ZEN_RULE: u32 = 0x1a1e29;
 /// On the accent's face: white reads 5.4:1 on the violet, near-black only 3.9:1.
 const ZEN_ON_ACCENT: u32 = 0xfdfbff;
 
-/// Give the launcher ZenLauncher's look: the colours, type scale and plates of every page it
+/// Give the launcher Zenox Launcher's look: the colours, type scale and plates of every page it
 /// draws, installed into the engine's `menu_style` extension points (`docs/design-system.md`).
 /// Lives here, beside the widgets it styles, because this file is compiled by the launcher crate
 /// *and* by `sunrise-client-lib`, so it can be shared with the launcher's own entry point.
@@ -1871,7 +1871,7 @@ impl<'a> Ui<'a> {
     /// Draws the procedural crisp vector Sunrise `H` mark centered at `(cx, cy)` in `size x size` dp:
     /// left pillar sliding up, right pillar sliding down, and tilted sunrise bridge sweeping across
     /// with a subtle accent glow ring.
-    /// ZenLauncher's mark, drawn in three strokes that land in order: the top bar, the diagonal
+    /// Zenox Launcher's mark, drawn in three strokes that land in order: the top bar, the diagonal
     /// (swept with dots, so it reads as a pen stroke), then the bottom bar, inside a ring that
     /// opens out of nothing. The same geometry as the app icon
     /// (`packaging/icons/hicolor/128x128/apps/zenlauncher.png`), so the icon and the splash match.
@@ -2017,7 +2017,7 @@ impl<'a> Ui<'a> {
                 cx,
                 title_y,
                 color::with_alpha(theme.text_primary, title_t),
-                "ZENLAUNCHER",
+                "ZENOX LAUNCHER",
             );
             let sub_y = title_y + 32.0;
             self.text_centered(
@@ -2140,9 +2140,9 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         accent,
     );
 
-    // ZenLauncher's own names, as the launcher's icon and title are: the boot screen is the
+    // Zenox Launcher's own names, as the launcher's icon and title are: the boot screen is the
     // first thing a player sees and it was still announcing the engine and another game.
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "ZenLauncher");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Zenox Launcher");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,
@@ -2168,7 +2168,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     ui.rounded(cx - pulse_w * 0.5, prog_y, pulse_w, 4.0, 2.0, accent);
 
     // What Mojang asks of a launcher that is not theirs ("Minecraft is not affiliated with
-    // ZenLauncher"), at the size of the log under it: this is the first screen a player sees,
+    // Zenox Launcher"), at the size of the log under it: this is the first screen a player sees,
     // and the game plays the player's own copy of Minecraft's files, so it says so there.
     let notice = "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.";
     let notice_size = small * 0.78;
@@ -2312,7 +2312,7 @@ impl ThemePreset {
             Self::ObsidianViolet => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
             ),
-            // ZenLauncher's own: the icon's violet on its near-black plate. A player's saved hex
+            // Zenox Launcher's own: the icon's violet on its near-black plate. A player's saved hex
             // values still win once they change anything (`sanitize` and the pickers write them).
             Self::Custom => (
                 0x07030C, 0x150A22, 0x9320F8, 0x150A26, 0x0B0514, 0x04020A, false,
@@ -2460,7 +2460,7 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            // ZenLauncher's own defaults: the icon's violet on the near-black its plate is.
+            // Zenox Launcher's own defaults: the icon's violet on the near-black its plate is.
             preset: ThemePreset::Custom,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Solid,

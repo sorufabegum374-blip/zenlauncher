@@ -14,7 +14,7 @@ pub mod game_identity;
     any(target_os = "linux", target_os = "macos", windows)
 ))]
 pub mod holder;
-// Starling: ZenLauncher's packages, made Sunrise's as they are installed.
+// Starling: Zenox Launcher's packages, made Sunrise's as they are installed.
 pub mod horizon;
 pub mod icon;
 #[cfg(feature = "index-read")]

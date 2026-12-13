@@ -130,7 +130,7 @@ impl Launcher {
                 );
             }
         });
-        // ZenLauncher's Ultra mode, before the first draw: the game's own options and the debug
+        // Zenox Launcher's Ultra mode, before the first draw: the game's own options and the debug
         // profile are written here so the first launch of the mode is already its fast one.
         // The launcher's own look, before the first draw: `entry.rs` installs it for the game's
         // process, which never runs this. Called through the widgets' own module, which this
@@ -153,7 +153,7 @@ impl Launcher {
             if let Err(error) = catalog.config.save(&home) {
                 log::warn!("Could not save graphics recovery choice: {error}");
             }
-            catalog.status = "ZenLauncher closed in the graphics driver last time. Using OpenGL ES; you can change Rendering mode in Settings.".into();
+            catalog.status = "Zenox Launcher closed in the graphics driver last time. Using OpenGL ES; you can change Rendering mode in Settings.".into();
         }
         crate::ha_launcher::configure_input_mode(catalog.config.input_host);
         crate::ha_launcher::client::ui_theme::set_ui_scale_percent(catalog.config.ui_scale_percent);
@@ -260,7 +260,7 @@ impl Launcher {
             return Ok(());
         }
         let window =
-            Arc::new(events.create_window(Window::default_attributes().with_title("ZenLauncher"))?);
+            Arc::new(events.create_window(Window::default_attributes().with_title("Zenox Launcher"))?);
         crate::ha_launcher::display::prepare(&window)?;
         // Starling's prepared resources, when there are any yet: the launcher shows before the
         // first preparing, with the theme's own faces (the boot screen's atlas).

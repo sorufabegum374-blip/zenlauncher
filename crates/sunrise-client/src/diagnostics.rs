@@ -304,7 +304,7 @@ pub fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String> {
                 }
             }
         }
-        // ZenLauncher: the launcher's own reports in the game folder's root: how long the
+        // Zenox Launcher: the launcher's own reports in the game folder's root: how long the
         // last start took, and the start's own timeline when it was traced. Both are the
         // player's evidence of a slow launch, and both sat outside the folders read above.
         for (name, as_name) in [

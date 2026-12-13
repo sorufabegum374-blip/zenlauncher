@@ -1,4 +1,4 @@
-//! ZenLauncher's diagnostic reports, integrated with Starling's game settings.
+//! Zenox Launcher's diagnostic reports, integrated with Starling's game settings.
 use serde_json::{Value, json};
 use std::sync::{
     Mutex, OnceLock,

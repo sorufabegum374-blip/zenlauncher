@@ -1,4 +1,4 @@
-//! ZenLauncher's icon, for the launcher's own hero: the same art as the app icon, as raw
+//! Zenox Launcher's icon, for the launcher's own hero: the same art as the app icon, as raw
 //! RGBA bytes so the launcher draws it with no decoder at startup (a phone's first frame is
 //! the one that matters, and `Ui::image` takes exactly this). Generated once by
 //! `tools/zenlauncher_hero.py`; change the icon and run it again.

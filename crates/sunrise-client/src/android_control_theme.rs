@@ -824,7 +824,15 @@ impl Cache {
         }
         rect
     }
-    fn image(&mut self, atlas: &HudAtlas, key: &str, w: u32, h: u32, rgba: &[u8]) -> Option<Rect> {
+    fn image(
+        &mut self,
+        atlas: &HudAtlas,
+        key: &str,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+        rounded: bool,
+    ) -> Option<Rect> {
         if let Some(&rect) = self.images.get(key) {
             return Some(rect);
         }
@@ -832,6 +840,13 @@ impl Cache {
             return None;
         }
         // Apply a soft rounded-corner mask to project icons so they sit cleanly in cards.
+        // Not to full-screen art: a 22%-of-the-short-side radius on a 96x54 backdrop
+        // would cut its corners off in the middle of the screen.
+        if !rounded {
+            let rect = self.upload_rgba(atlas, w, h, rgba.to_vec())?;
+            self.images.insert(key.to_owned(), rect);
+            return Some(rect);
+        }
         let mut masked = rgba.to_vec();
         let r = (w.min(h) as f32 * 0.22).max(2.0);
         let (wf, hf) = (w as f32, h as f32);
@@ -1444,8 +1459,39 @@ impl<'a> Ui<'a> {
         dw: f32,
         dh: f32,
     ) -> bool {
+        self.image_shaped(key, w, h, rgba, x, y, dw, dh, true)
+    }
+
+    /// [`Self::image`] for art that must keep its corners: a backdrop, a full-screen
+    /// wash. The pixels are uploaded as they are; nothing is masked.
+    pub fn image_plain(
+        &mut self,
+        key: &str,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+    ) -> bool {
+        self.image_shaped(key, w, h, rgba, x, y, dw, dh, false)
+    }
+
+    fn image_shaped(
+        &mut self,
+        key: &str,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+        rounded: bool,
+    ) -> bool {
         let atlas = self.atlas;
-        let Some(rect) = with_cache(atlas, |c| c.image(atlas, key, w, h, rgba)) else {
+        let Some(rect) = with_cache(atlas, |c| c.image(atlas, key, w, h, rgba, rounded)) else {
             return false;
         };
         let (x0, y0, x1, y1) = (

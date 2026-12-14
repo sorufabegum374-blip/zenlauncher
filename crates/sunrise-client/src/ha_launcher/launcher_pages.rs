@@ -1202,7 +1202,7 @@ impl Launcher {
         // under every plate. One image, stretched, so it costs one quad.
         let backdrop = self.catalog.config.backdrop;
         if let (Some(key), Some(pixels)) = (backdrop.key(), backdrop.rgba()) {
-            ui.image(
+            ui.image_plain(
                 key,
                 crate::ha_launcher::backdrop::W,
                 crate::ha_launcher::backdrop::H,
@@ -4901,7 +4901,7 @@ impl Launcher {
                         match choice.rgba() {
                             Some(pixels) => {
                                 if let Some(key) = choice.key() {
-                                    ui.image(
+                                    ui.image_plain(
                                         key,
                                         crate::ha_launcher::backdrop::W,
                                         crate::ha_launcher::backdrop::H,

@@ -263,6 +263,56 @@ impl Wardrobe {
             self.preview();
         }
     }
+    /// Puts one of the launcher's own presets on: the paint is imported into the
+    /// wardrobe exactly as a player's PNG is (same store, same checks), so a
+    /// preset can be exported, replaced or reset like any other skin, and the
+    /// game receives it by the same path.
+    pub fn preset(&mut self, index: usize) {
+        if self.damaged || crate::ha_launcher::documents::busy() {
+            return;
+        }
+        let Some(preset) = super::skins::presets::PRESETS.get(index) else {
+            return;
+        };
+        let image = (preset.paint)();
+        let mut png = std::io::Cursor::new(Vec::new());
+        if image
+            .write_to(&mut png, image::ImageFormat::Png)
+            .is_err()
+        {
+            self.note = "Could not prepare this Zenox preset.".into();
+            return;
+        }
+        let imported = self
+            .library
+            .import(&self.root, preset.title, Kind::Skin, png.get_ref());
+        let id = match imported {
+            Ok(id) => id,
+            Err(error) => {
+                self.note = error;
+                return;
+            }
+        };
+        let selection = self
+            .library
+            .selections
+            .entry(self.key.clone())
+            .or_default();
+        selection.skin = Some(id.clone());
+        selection.model = if preset.slim {
+            Model::Slim
+        } else {
+            Model::Classic
+        };
+        self.note = format!(
+            "{} applied. It is a Zenox original, and it is yours to change like any other skin.",
+            preset.title
+        );
+        self.save();
+        self.selection_changed_at = Some(std::time::Instant::now());
+        self.preview();
+    }
+
     pub fn import(&mut self) {
         if self.damaged {
             return;
@@ -1055,7 +1105,87 @@ impl Wardrobe {
             targets.push((r, action));
         };
 
+        // Zenox presets: characters a player can put on with one tap. They come
+        // first because they need nothing — no file, no account — and they are
+        // the launcher's own art (skins::presets), drawn here as a small strip so
+        // seven of them fit above the file list without a scroll of their own.
         let mut shown_items = 0usize;
+        if !self.capes {
+            if row >= list_start - 4.0 && row + 24.0 <= bottom + 4.0 {
+                ui.text(
+                    Face::SemiBold,
+                    10.5,
+                    lx + 2.0,
+                    row,
+                    theme.text_muted,
+                    "ZENOX PRESETS",
+                );
+            }
+            row += 26.0;
+            let tile_w = 62.0;
+            let tile_h = 44.0;
+            let gap = 6.0;
+            let per_row = (((lw + gap) / (tile_w + gap)).floor() as usize).max(1);
+            let selected_preset = self
+                .library
+                .selections
+                .get(&self.key)
+                .and_then(|selection| selection.skin.clone());
+            for (index, preset) in super::skins::presets::PRESETS.iter().enumerate() {
+                let column = index % per_row;
+                let line = index / per_row;
+                let x = lx + column as f32 * (tile_w + gap);
+                let y = row + line as f32 * (tile_h + gap);
+                if y + tile_h > bottom + 4.0 {
+                    break;
+                }
+                shown_items += 1;
+                let active = selected_preset.as_deref() == Some(preset.id);
+                ui.rounded(
+                    x,
+                    y,
+                    tile_w,
+                    tile_h,
+                    9.0,
+                    if active {
+                        theme.surface_selected
+                    } else {
+                        theme.surface
+                    },
+                );
+                ui.stroke_rounded(
+                    x,
+                    y,
+                    tile_w,
+                    tile_h,
+                    9.0,
+                    if active { 1.6 } else { 1.0 },
+                    if active { theme.accent } else { theme.border },
+                );
+                // the tile's face: the preset's own head pixels, at 2 px to the
+                // skin pixel, drawn from the array (no image ships in the APK)
+                preset_face(ui, preset, x + 12.0, y + 3.0, 2.0);
+                let label = ui.fit_text(Face::SemiBold, 9.0, preset.title, tile_w - 8.0);
+                ui.text(
+                    Face::SemiBold,
+                    9.0,
+                    x + 4.0,
+                    y + tile_h - 13.0,
+                    if active {
+                        theme.accent
+                    } else {
+                        theme.text_muted
+                    },
+                    &label,
+                );
+                if active {
+                    ui.icon(Icon::Check, x + tile_w - 16.0, y + 4.0, 12.0, theme.on_accent);
+                }
+                targets.push(([x, y, tile_w, tile_h], Action::WardrobePreset(index)));
+            }
+            let lines = (super::skins::presets::PRESETS.len() + per_row - 1) / per_row;
+            row += lines as f32 * (tile_h + gap) + 6.0;
+        }
 
         // Cloud Capes (when on Capes tab and signed into an account)
         if self.capes && self.provider.is_some() {
@@ -1230,6 +1360,44 @@ impl Wardrobe {
                 banner_y + 6.0,
                 note_col,
                 &note,
+            );
+        }
+    }
+}
+
+/// A preset's head, drawn from its own 64x64 pixels: the face block sits at
+/// (8, 8) in the format's layout, and `scale` is how many dp one skin pixel is.
+/// Drawn as a run-length row of fills, so a head is a few dozen quads at most.
+fn preset_face(ui: &mut Ui, preset: &super::skins::presets::Preset, x: f32, y: f32, scale: f32) {
+    let image = (preset.paint)();
+    for row in 0..8u32 {
+        let mut run_start = 0u32;
+        let mut run_colour = image.get_pixel(8, 8 + row);
+        for column in 0..8u32 {
+            let colour = image.get_pixel(8 + column, 8 + row);
+            if colour != run_colour {
+                if run_colour[3] > 0 {
+                    let packed = rgba(run_colour[0], run_colour[1], run_colour[2], run_colour[3]);
+                    ui.fill(
+                        x + run_start as f32 * scale,
+                        y + row as f32 * scale,
+                        (column - run_start) as f32 * scale,
+                        scale,
+                        packed,
+                    );
+                }
+                run_start = column;
+                run_colour = colour;
+            }
+        }
+        if run_colour[3] > 0 {
+            let packed = rgba(run_colour[0], run_colour[1], run_colour[2], run_colour[3]);
+            ui.fill(
+                x + run_start as f32 * scale,
+                y + row as f32 * scale,
+                (8 - run_start) as f32 * scale,
+                scale,
+                packed,
             );
         }
     }

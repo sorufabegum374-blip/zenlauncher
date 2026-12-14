@@ -296,6 +296,8 @@ pub(super) enum Action {
     SelectOffline,
     WardrobeKind(bool),
     WardrobeSelect(usize),
+    /// One of the launcher's own skin presets, by index in skins::presets::PRESETS.
+    WardrobePreset(usize),
     WardrobeImport,
     WardrobeCloud,
     WardrobeUpload,
@@ -6600,6 +6602,7 @@ impl Launcher {
                 self.catalog.scroll = 0.0;
             }
             Some(Action::WardrobeSelect(index)) => self.wardrobe.select(index),
+            Some(Action::WardrobePreset(index)) => self.wardrobe.preset(index),
             Some(Action::WardrobeImport) => self.wardrobe.import(),
             Some(Action::WardrobeCloud) => self
                 .wardrobe

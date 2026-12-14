@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub mod cloud;
 #[path = "skins/library.rs"]
 pub mod library;
+#[path = "skins/presets.rs"]
+pub mod presets;
 #[path = "skins/preview.rs"]
 pub mod preview;
 

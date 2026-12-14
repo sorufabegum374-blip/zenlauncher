@@ -13,6 +13,7 @@ use crate::ha_launcher::{
     skins::{
         self, Model, cloud,
         library::{Kind, Library},
+        presets,
         preview,
     },
 };
@@ -271,7 +272,7 @@ impl Wardrobe {
         if self.damaged || crate::ha_launcher::documents::busy() {
             return;
         }
-        let Some(preset) = super::skins::presets::PRESETS.get(index) else {
+        let Some(preset) = presets::PRESETS.get(index) else {
             return;
         };
         let image = (preset.paint)();
@@ -1131,7 +1132,7 @@ impl Wardrobe {
                 .selections
                 .get(&self.key)
                 .and_then(|selection| selection.skin.clone());
-            for (index, preset) in super::skins::presets::PRESETS.iter().enumerate() {
+            for (index, preset) in presets::PRESETS.iter().enumerate() {
                 let column = index % per_row;
                 let line = index / per_row;
                 let x = lx + column as f32 * (tile_w + gap);
@@ -1183,7 +1184,7 @@ impl Wardrobe {
                 }
                 targets.push(([x, y, tile_w, tile_h], Action::WardrobePreset(index)));
             }
-            let lines = (super::skins::presets::PRESETS.len() + per_row - 1) / per_row;
+            let lines = (presets::PRESETS.len() + per_row - 1) / per_row;
             row += lines as f32 * (tile_h + gap) + 6.0;
         }
 
@@ -1368,7 +1369,7 @@ impl Wardrobe {
 /// A preset's head, drawn from its own 64x64 pixels: the face block sits at
 /// (8, 8) in the format's layout, and `scale` is how many dp one skin pixel is.
 /// Drawn as a run-length row of fills, so a head is a few dozen quads at most.
-fn preset_face(ui: &mut Ui, preset: &super::skins::presets::Preset, x: f32, y: f32, scale: f32) {
+fn preset_face(ui: &mut Ui, preset: &presets::Preset, x: f32, y: f32, scale: f32) {
     let image = (preset.paint)();
     for row in 0..8u32 {
         let mut run_start = 0u32;

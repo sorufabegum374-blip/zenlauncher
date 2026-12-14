@@ -38,6 +38,8 @@ pub struct HudRenderer {
     end_portal_pipeline: Pipeline,
     /// `Blend::Tiled`: the alpha pipeline with the shader's sprite repeat.
     tiled_pipeline: Pipeline,
+    /// `Blend::LiveWall`: the alpha pipeline with the live wallpaper's fragment shader (`fs_live_wall`).
+    live_wall_pipeline: Pipeline,
     /// The layout of `group`, which the CIT glint pipelines share.
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) group: wgpu::BindGroup,
@@ -276,7 +278,17 @@ impl HudRenderer {
             bind_group_layouts: &[Some(&layout)],
             ..Default::default()
         });
-        let attributes = wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x2,2=>Unorm8x4,3=>Float32,4=>Float32x2,5=>Uint32];
+        // Offsets spelled out: `vertex_attr_array!` packs each attribute after the last,
+        // and `HudVertex::wall` sits after `text` (which no attribute reads) at byte 40.
+        let attributes = [
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 8, shader_location: 1 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Unorm8x4, offset: 16, shader_location: 2 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32, offset: 20, shader_location: 3 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 24, shader_location: 4 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 32, shader_location: 5 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 40, shader_location: 6 },
+        ];
         // `depth`: the model's depth test, and whether the run writes depth.
         let create = |label, blend, fragment_entry, depth: Option<bool>| {
             let desc = wgpu::RenderPipelineDescriptor {
@@ -406,6 +418,14 @@ impl HudRenderer {
             "fs_tiled",
             None,
         );
+        // The live wallpaper paints its own colour and alpha: no texture to sample, so
+        // `write_mask` stays ALL and the alpha-blend the HUD uses puts it under the plates.
+        let live_wall_pipeline = create(
+            "HUD live wall",
+            wgpu::BlendState::ALPHA_BLENDING,
+            "fs_live_wall",
+            None,
+        );
         let capacity = 1 << 16;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("HUD vertices"),
@@ -432,6 +452,7 @@ impl HudRenderer {
             vignette_pipeline,
             end_portal_pipeline,
             tiled_pipeline,
+            live_wall_pipeline,
             layout,
             group,
             cit_glint: None,
@@ -605,15 +626,17 @@ impl HudRenderer {
             encoder,
             &self.uniform,
             0,
-            bytemuck::bytes_of(&HudUniform::new(
-                [
-                    size[0] as f32,
-                    size[1] as f32,
-                    batch.scale * self.zoom,
-                    batch.glint_alpha,
-                ],
-                batch.end_portal,
-            )),
+            bytemuck::bytes_of(
+                &HudUniform::new(
+                    [
+                        size[0] as f32,
+                        size[1] as f32,
+                        batch.scale * self.zoom,
+                        batch.glint_alpha,
+                    ],
+                    batch.end_portal,
+                ),
+            ),
         );
         if let Some(pack_text) = &self.pack_text {
             pack_text.prepare(uploads, encoder, batch, size, batch.scale * self.zoom);
@@ -750,6 +773,7 @@ impl HudRenderer {
                         Blend::Vignette => &self.vignette_pipeline,
                         Blend::EndPortal => &self.end_portal_pipeline,
                         Blend::Tiled => &self.tiled_pipeline,
+                        Blend::LiveWall => &self.live_wall_pipeline,
                         Blend::CitGlint(blend) => {
                             if let Some(cit) = &self.cit_glint {
                                 cit.draw(&mut pass, *blend, range, coverage.is_some());

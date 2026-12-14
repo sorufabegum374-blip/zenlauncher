@@ -16,6 +16,7 @@
 
 pub mod backdrop;
 pub mod catalog;
+pub mod live_wall;
 pub mod device_preferences;
 pub mod display;
 pub mod document_bridge;

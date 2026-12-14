@@ -147,6 +147,9 @@ pub struct Config {
     /// Which art the launcher draws under its plates (ha_launcher::backdrop).
     #[serde(default)]
     pub backdrop: crate::ha_launcher::backdrop::Backdrop,
+    /// The live wallpaper over that art (ha_launcher::live_wall), a 15 s GPU loop.
+    #[serde(default)]
+    pub live_wall: crate::ha_launcher::live_wall::LiveWall,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

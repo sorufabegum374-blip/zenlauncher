@@ -3,6 +3,8 @@ struct Hud {
     // Blend::EndPortal: atlas rects (u0, v0, width, height) of end_sky.png and
     // end_portal.png, then vanilla's GameTime in x.
     end_portal: array<vec4<f32>, 3>,
+    // The live walls' clock travels per vertex (HudVertex::wall -> @location(6)), not here:
+    // one frame can hold several walls on different scenes (see the live-wall section below).
 }
 @group(0) @binding(0) var<uniform> hud: Hud;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
@@ -186,4 +188,231 @@ fn portal_layer(p: vec4<f32>, layer: f32) -> vec4<f32> {
         c += portal_sample(hud.end_portal[1], portal_layer(in.proj, f32(i + 1))) * PORTAL_COLORS[i];
     }
     return vec4(c, 1.0);
+}
+
+// Zenox live wallpapers: two scenes, computed per pixel from the loop clock.
+//
+// (This section used to stand in its own file, `hud/live_wall.wgsl`; it lives here because
+// `HUD_SHADER` is `hud.wgsl` plus `map_tiles.wgsl`, and the live wall is part of that shader.)
+//
+// Both scenes are functions of (x, y, phase), where phase = 2*pi*t/15 s: ONE turn
+// of the circle per 15-second loop. Every time term is a whole multiple of phase
+// (sin(k*phase), k integer), so the frame at t = 15 s is the frame at t = 0 s and
+// the loop has no seam. There is no video file and no decoder: the phone draws the
+// scene at its own pixel resolution, every frame the launcher draws it — 1080p is
+// simply the screen, 60 fps is simply the launcher's frame rate.
+//
+// Cost per pixel is constant (no loops over particles): every star and every ember
+// is found from the pixel's own grid cell by hashing that cell. The scenes avoid
+// `pow` in the hot path (a square is a multiply) because this runs on GPUs that
+// have no spare cycles at 1080p.
+//
+// Drawn as a quad by `HudRenderer::draw_range` (`Blend::LiveWall`), positioned in GUI
+// pixels like every HUD quad. `uv` spans 0..1 across the quad: the whole scene fills
+// the quad, so the screen's wall fills the screen and a settings tile shows the same
+// scene in miniature (any clip trims uv to the visible part).
+// The clock rides on the vertices (`@location(6)`): .x = phase (radians, one turn per
+// 15 s), .y = scene (0 aurora .. 1 forge, between the two during a cross-fade),
+// .z = aspect (the quad's width / height: keeps stars and embers round in any shape),
+// .w = fade (0..1).
+
+struct WallOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    // The wall's own clock, carried on the quad's vertices (HudVertex::wall): a frame may
+    // hold several walls — the screen's and the settings tiles' previews — on different
+    // scenes, while the HUD has one uniform per draw.
+    @location(1) clock: vec4<f32>,
+};
+
+// The quad's position in GUI pixels (`vs_main`'s projection), its uv = its place on the
+// screen the wall is laid out on, and its clock from the vertices.
+@vertex fn vs_live_wall(
+    @location(0) pos: vec2<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(6) clock: vec4<f32>,
+) -> WallOut {
+    let pixels = pos * hud.size.z;
+    var out: WallOut;
+    out.clip = vec4<f32>(
+        pixels.x / hud.size.x * 2.0 - 1.0,
+        1.0 - pixels.y / hud.size.y * 2.0,
+        0.0,
+        1.0,
+    );
+    out.uv = uv;
+    out.clock = clock;
+    return out;
+}
+
+fn wall_ramp(y: f32) -> vec3<f32> {
+    // Vertical colour ramp for aurora: deep navy above, violet haze low.
+    let a = vec3<f32>(0.010, 0.022, 0.058);
+    let b = vec3<f32>(0.014, 0.036, 0.088);
+    let c = vec3<f32>(0.030, 0.030, 0.095);
+    let d = vec3<f32>(0.022, 0.018, 0.060);
+    let e = vec3<f32>(0.008, 0.008, 0.026);
+    var col = mix(a, b, smoothstep(0.0, 0.35, y));
+    col = mix(col, c, smoothstep(0.35, 0.62, y));
+    col = mix(col, d, smoothstep(0.62, 0.80, y));
+    col = mix(col, e, smoothstep(0.80, 1.0, y));
+    return col;
+}
+
+// 0..1 hash of a grid cell
+fn wall_hash(cx: f32, cy: f32, salt: f32) -> f32 {
+    return fract(sin(cx * 12.9898 + cy * 78.233 + salt) * 43758.5453);
+}
+
+fn wall_aurora(x: f32, y: f32, ph: f32, aspect: f32) -> vec3<f32> {
+    var img = wall_ramp(y);
+    // Two curtains. base y, amp, waves across, waves per loop, width, colours, power
+    for (var i = 0; i < 2; i++) {
+        var base = 0.42; var amp = 0.080; var k = 1.20; var sp = 1.0; var wd = 0.110;
+        var cl = vec3<f32>(0.15, 0.90, 0.66); var ch = vec3<f32>(0.30, 0.75, 0.95); var pw = 1.00;
+        if (i == 1) {
+            base = 0.48; amp = 0.090; k = 0.80; sp = -1.0; wd = 0.100;
+            cl = vec3<f32>(0.36, 0.28, 0.98); ch = vec3<f32>(0.60, 0.30, 0.92); pw = 0.72;
+        }
+        let fi = f32(i);
+        let arg = 6.2831853 * x;
+        let yc = base + amp * sin(arg * k + ph * sp + fi * 1.7)
+               + 0.4 * amp * sin(arg * k * 2.7 - ph * sp + fi * 0.9);
+        let d = (y - yc) / wd;
+        let dt = d + 1.15;
+        let dl = d - 0.12;
+        let top = exp(-(dt * dt) / 0.55) * 0.55;
+        let low = exp(-(dl * dl) / 0.045);
+        let body = exp(-(d * d) / 0.55) * 0.55 + top + low * 0.85;
+        // vertical rays: two sines; the outer one also bends left and right as it goes
+        let r1 = 0.5 + 0.5 * sin(arg * (14.0 + 5.0 * fi) + 2.0 * sin(arg * 2.0 + ph * sp) + fi * 2.1);
+        let r2 = 0.5 + 0.5 * sin(arg * (23.0 + 3.0 * fi) - ph * abs(sp) * 2.0 + fi * 1.3);
+        let rr = r1 * 0.65 + r2 * 0.35;
+        let rays = 0.45 + 0.55 * rr * (0.55 + 0.75 * rr); // ~ rr^1.6 without pow
+        let mixv = clamp(0.5 + 0.5 * sin(arg * 0.9 + ph + fi * 2.0), 0.0, 1.0);
+        let col = mix(cl, ch, mixv);
+        let flick = 0.86 + 0.14 * sin(ph * sp + fi * 1.9);
+        img += col * (body * rays * pw * flick * 0.78);
+    }
+    // horizon haze, one breath per loop
+    let hy = y - 0.70;
+    let hz = exp(-(hy * hy) / 0.0049) * (0.55 + 0.45 * sin(ph - 1.0)) * 0.30;
+    img += vec3<f32>(0.05, 0.28, 0.40) * hz;
+    // stars: one per cell of a 26 x 14 grid over the upper sky, the cell hashed
+    let cell = floor(vec2<f32>(x * 26.0, y * 14.0));
+    let h1 = wall_hash(cell.x, cell.y, 4.1);
+    let h2 = wall_hash(cell.x, cell.y, 17.3);
+    let h3 = wall_hash(cell.x, cell.y, 29.7);
+    let sx = (cell.x + 0.30 + 0.40 * h1) / 26.0;
+    let sy = (cell.y + 0.30 + 0.40 * h2) / 14.0;
+    let tw = 0.40 + 0.60 * (0.5 + 0.5 * sin(ph * (1.0 + floor(h3 * 3.0)) + h1 * 6.2831853));
+    let sz = 0.35 + 0.65 * h3;
+    // x is 0..1 across the screen and y 0..1 down it, but the screen is `aspect` times
+    // wider than tall: scaling dx by `min(aspect, 1)` keeps a star round on a portrait
+    // phone (narrow) and a landscape one (no narrower than 1), and its spacing with it.
+    let dx = (x - sx) * 2.1 * min(aspect, 1.0);
+    let dy = (y - sy) * 3.2;
+    let star = exp(-(dx * dx + dy * dy) / (0.000020 * sz)) * tw * sz * (1.0 - smoothstep(0.40, 0.60, y));
+    img += vec3<f32>(0.80, 0.90, 1.0) * (star * 0.85);
+    let vx = (x - 0.5) * 1.30;
+    let vy = (y - 0.5) * 1.15;
+    let v2 = vx * vx + vy * vy;
+    let vig = 1.0 - 0.50 * v2 * (0.55 + 0.45 * v2); // ~ v2^1.1 without pow
+    img *= clamp(vig, 0.30, 1.0);
+    return clamp(img, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn wall_forge(x: f32, y: f32, ph: f32, aspect: f32) -> vec3<f32> {
+    // warm dust ramp: charred above, ember-lit below (squares and a cube, no pow)
+    let y2 = y * y;
+    let y3 = y2 * y;
+    var img = vec3<f32>(
+        0.045 + 0.30 * y3,
+        0.022 + 0.090 * y3,
+        0.015 + 0.035 * y3
+    );
+    // furnace mouth, lower left, breathing once per loop
+    let breath = 0.60 + 0.40 * sin(ph + 0.4) + 0.10 * sin(ph * 2.0 + 0.9);
+    let gx = (x - 0.22) * 0.95;
+    let gy = (y - 1.08) * 1.25;
+    let g1 = exp(-(gx * gx + gy * gy) / 0.22);
+    img += vec3<f32>(1.00, 0.46, 0.12) * (g1 * breath * 0.95);
+    let bx = (x - 0.22) * 1.5;
+    let by = (y - 1.08) * 2.2;
+    img += vec3<f32>(0.80, 0.26, 0.06) * (exp(-(bx * bx + by * by) / 0.42) * breath * 0.60);
+    // heat rays fanning out of the glow
+    let ang = atan2((y - 1.08) * 1.25, (x - 0.22) * 0.95 + 0.00001);
+    let ray = 0.74 + 0.26 * sin(ang * 13.0 + 2.0 * sin(ph + ang * 2.0)) * (0.65 + 0.35 * sin(ph * 2.0 + 0.7));
+    img *= clamp(ray, 0.60, 1.0);
+    // dark ridge silhouette with a hot rim
+    let ridge = 0.86 + 0.045 * sin(x * 6.9115 + 0.8) + 0.022 * sin(x * 20.7345 + 2.0);
+    let rr = y - ridge;
+    let m = clamp(rr / 0.02, 0.0, 1.0);
+    img *= 1.0 - m * 0.88;
+    let rdx = (x - 0.25) / 0.5;
+    let rim = exp(-(rr * rr) / 0.000484) * (0.45 + 0.55 * exp(-(rdx * rdx)));
+    img += vec3<f32>(1.0, 0.48, 0.14) * (rim * 0.30);
+    // smoke drifting one orbit per loop
+    for (var i = 0; i < 4; i++) {
+        let fi = f32(i);
+        let cx = (0.20 + fi * 0.24 + 0.06 * sin(ph + fi * 1.3)) % 1.08;
+        let cy = 0.50 - fi * 0.085 + 0.03 * sin(ph + fi * 0.7);
+        let dx = (x - cx) * 0.95;
+        let dy = (y - cy) * 1.8;
+        let w = 0.045 + 0.020 * fi;
+        img += vec3<f32>(0.55, 0.20, 0.07) * (exp(-(dx * dx + dy * dy) / w) * 0.22);
+    }
+    // embers: two lattices of 14 x 9 hashed cells. Each cell holds one ember at a fixed
+    // place; it rises `sp` whole screens per loop (fract, so it is the same position at
+    // t = 0 and t = 15 s) and fades in and out at the two ends where it wraps.
+    let turns = ph / 6.2831853;
+    for (var layer = 0; layer < 2; layer++) {
+        let fl = f32(layer);
+        let sp = 1.0 + fl;
+        let cell = floor(vec2<f32>(x * 14.0 + fl *0.5, y * 9.0));
+        let h1 = wall_hash(cell.x, cell.y, 7.7 + fl * 3.1);
+        let h2 = wall_hash(cell.x, cell.y, 21.3 + fl * 5.3);
+        let h3 = wall_hash(cell.x, cell.y, 39.1 + fl * 1.9);
+        let sx = (cell.x - fl * 0.5 + 0.25 + 0.5 * h1) / 14.0;
+        // rises from the bottom (v = 1) to the top (v = 0), `sp` spans per loop
+        let v = fract((cell.y + 0.25 + 0.5 * h2) / 9.0 + turns * sp);
+        let sy = 1.0 - v * 1.06 + 0.03;
+        let tw = 0.40 + 0.60 * (0.5 + 0.5 * sin(ph * (2.0 + floor(h3 * 3.0)) + h1 * 6.2831853));
+        let sz = 0.45 + 0.55 * h3;
+        let dx = (x - sx) * 3.2 * min(aspect, 1.0);
+        let dy = (y - sy) * 3.2;
+        let r2 = dx * dx + dy * dy;
+        let core = exp(-r2 / (0.000022 * sz)) * tw;
+        let halo = exp(-r2 / (0.00055 * sz)) * tw * 0.25;
+        let heat = clamp(sy * 1.25, 0.0, 1.0);
+        let heat2 = heat * (0.4 + 0.6 * heat); // ~ heat^0.6..1 without pow: a softer foot
+        let alive = smoothstep(0.0, 0.10, v) * (1.0 - smoothstep(0.86, 1.0, v));
+        img += vec3<f32>(1.0, 0.55, 0.18) * ((core * 1.25 + halo) * (0.35 + 0.65 * heat2) * alive * (0.55 + 0.45 * fl));
+    }
+    let vx = (x - 0.5) * 1.28;
+    let vy = (y - 0.5) * 1.12;
+    let v2 = vx * vx + vy * vy;
+    let vig = 1.0 - 0.44 * v2 * (0.55 + 0.45 * v2);
+    img *= clamp(vig, 0.36, 1.0);
+    return clamp(img, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+@fragment fn fs_live_wall(in: WallOut) -> @location(0) vec4<f32> {
+    let ph = in.clock.x;      // radians: one turn per 15 s
+    let scene = in.clock.y;   // 0 aurora .. 1 forge (between: cross-fade)
+    let fade = in.clock.w;    // 0..1
+    // A preview card's clock carries its own aspect (the card's shape), so the card shows
+    // the scene shaped for the card; the screen's wall carries the screen's.
+    let aspect = max(in.clock.z, 0.05);
+    let x = in.uv.x;
+    let y = in.uv.y;
+    var col: vec3<f32>;
+    if (scene <= 0.001) {
+        col = wall_aurora(x, y, ph, aspect);
+    } else if (scene >= 0.999) {
+        col = wall_forge(x, y, ph, aspect);
+    } else {
+        col = mix(wall_aurora(x, y, ph, aspect), wall_forge(x, y, ph, aspect), scene);
+    }
+    return vec4<f32>(col * fade, fade);
 }

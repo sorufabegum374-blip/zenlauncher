@@ -1462,6 +1462,51 @@ impl<'a> Ui<'a> {
         self.image_shaped(key, w, h, rgba, x, y, dw, dh, true)
     }
 
+    /// The launcher's live wallpaper (`Blend::LiveWall`, `hud.wgsl`'s live-wall section) over
+    /// the rectangle `(x, y, dw, dh)` in dp. The whole scene is drawn inside that rectangle:
+    /// the screen's own call fills the screen with it, a preview card shows the same scene in
+    /// miniature. `clock` is `[phase, scene, aspect, fade]` (`live_wall::Clock::uniforms`);
+    /// `phase`, `scene` and `fade` are what the vertices carry (`HudVertex::wall`) and the
+    /// shader reads, while the aspect is taken from the rectangle's own shape — a tile is a
+    /// wide strip and its stars stay round inside it.
+    pub fn live_wall(&mut self, x: f32, y: f32, dw: f32, dh: f32, clock: [f32; 4]) {
+        let s = self.scale;
+        let (mut x0, mut y0) = (self.px_x(x), self.px_y(y));
+        let (mut x1, mut y1) = (self.px_x(x + dw), self.px_y(y + dh));
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        // The whole rectangle's shape, before any clipping: a scrolled list must not stretch
+        // the scene as its edge passes over a tile.
+        let aspect = (x1 - x0) / (y1 - y0).max(1e-3);
+        let (mut u0, mut v0, mut u1, mut v1) = (0.0f32, 0.0f32, 1.0f32, 1.0f32);
+        if let Some([cx0, cy0, cx1, cy1]) = self.clip {
+            let (nx0, ny0) = (x0.max(cx0), y0.max(cy0));
+            let (nx1, ny1) = (x1.min(cx1), y1.min(cy1));
+            if nx1 <= nx0 || ny1 <= ny0 {
+                return;
+            }
+            let (w, h) = (x1 - x0, y1 - y0);
+            u0 = (nx0 - x0) / w;
+            v0 = (ny0 - y0) / h;
+            u1 = (nx1 - x0) / w;
+            v1 = (ny1 - y0) / h;
+            x0 = nx0;
+            y0 = ny0;
+            x1 = nx1;
+            y1 = ny1;
+        }
+        let p = [
+            [x0 / s, y0 / s],
+            [x1 / s, y0 / s],
+            [x1 / s, y1 / s],
+            [x0 / s, y1 / s],
+        ];
+        let uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        self.batch
+            .live_wall_uv(p, uv, [clock[0], clock[1], aspect, clock[3]]);
+    }
+
     /// [`Self::image`] for art that must keep its corners: a backdrop, a full-screen
     /// wash. The pixels are uploaded as they are; nothing is masked.
     pub fn image_plain(

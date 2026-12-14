@@ -1525,6 +1525,7 @@ mod tests {
             glint_uv: [0.0; 2],
             light: 0,
             text,
+            wall: [0.0; 4],
         };
         let vertices: Vec<HudVertex> = [0, 0, 1, 1, 1, 0].into_iter().map(vertex).collect();
         assert_eq!(

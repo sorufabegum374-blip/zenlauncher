@@ -65,6 +65,7 @@ impl HudBatch {
             glint_uv: [0.0, 0.0],
             light: 0,
             text: 0,
+            wall: [0.0; 4],
         });
     }
 

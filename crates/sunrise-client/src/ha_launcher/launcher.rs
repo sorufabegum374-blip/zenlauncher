@@ -47,6 +47,10 @@ pub(super) struct Launcher {
     install_cancelled: Arc<std::sync::atomic::AtomicBool>,
     install_transfer: crate::ha_launcher::catalog::TransferTracker,
     pub(super) anim: pages::AnimState,
+    /// The live wallpaper's clock (ha_launcher::live_wall): the 15 s loop's phase and fades.
+    pub(super) live_wall: crate::ha_launcher::live_wall::Clock,
+    /// When the live wall's clock last advanced.
+    live_wall_tick: Instant,
     pub(super) control_editor: Option<crate::ha_launcher::client::touch::TouchControls>,
     worker: Option<mpsc::Receiver<std::result::Result<(), String>>>,
     error: Option<String>,
@@ -208,6 +212,8 @@ impl Launcher {
             install_cancelled: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             install_transfer: Default::default(),
             anim: Default::default(),
+            live_wall: Default::default(),
+            live_wall_tick: Instant::now(),
             control_editor: None,
             worker: None,
             error: None,
@@ -728,6 +734,24 @@ impl ApplicationHandler for Launcher {
                 self.fail(error);
             }
         }
+        // The live wallpaper's clock: wall time since the last frame, capped so a long pause
+        // in the background resumes where it stopped instead of jumping.
+        let now = Instant::now();
+        let wall_dt = now
+            .duration_since(self.live_wall_tick)
+            .as_secs_f32()
+            .clamp(0.0, 0.1);
+        self.live_wall_tick = now;
+        // Where the launcher pages are not drawn (the control editor fills the screen), the
+        // wall is not asked for; the clock still advances so the loop keeps its place.
+        self.live_wall.tick(
+            wall_dt,
+            if self.control_editor.is_some() {
+                crate::ha_launcher::live_wall::LiveWall::None
+            } else {
+                self.catalog.config.live_wall
+            },
+        );
         if let Some(window) = &self.window {
             window.request_redraw();
         }
@@ -743,6 +767,7 @@ impl ApplicationHandler for Launcher {
                 .as_ref()
                 .is_some_and(|m| m.loading)
             || self.anim.is_active()
+            || self.live_wall.is_animating(self.catalog.config.live_wall)
             || (self.catalog.page == Page::Skins && self.wardrobe.is_animating())
             || self
                 .feedback

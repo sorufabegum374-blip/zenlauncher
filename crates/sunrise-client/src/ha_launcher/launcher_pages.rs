@@ -399,6 +399,8 @@ pub(super) enum Action {
     SelectThemePreset(crate::ha_launcher::client::ui_theme::ThemePreset),
     /// The art behind the plates (ha_launcher::backdrop::Backdrop).
     SelectBackdrop(crate::ha_launcher::backdrop::Backdrop),
+    /// The 15 s GPU loop over that art (ha_launcher::live_wall::LiveWall).
+    SelectLiveWall(crate::ha_launcher::live_wall::LiveWall),
     SetThemeAppearance(crate::ha_launcher::client::ui_theme::ThemeAppearance),
     SetThemeBackgroundMode(crate::ha_launcher::client::ui_theme::BackgroundMode),
     SetGradientDirection(crate::ha_launcher::client::ui_theme::GradientDirection),
@@ -1212,6 +1214,15 @@ impl Launcher {
                 w,
                 h,
             );
+        }
+        // The live wallpaper, when the player chose one: a 15 s GPU loop computed per pixel
+        // (hud.wgsl, live wall). It sits over the static art and under every plate; its fade
+        // (0..1) is the dissolve when it is turned on, off or replaced.
+        if self.catalog.config.live_wall != crate::ha_launcher::live_wall::LiveWall::None
+            || self.live_wall.visible() > 0.01
+        {
+            let clock = self.live_wall.uniforms(w / h.max(1.0));
+            ui.live_wall(0.0, 0.0, w, h, clock);
         }
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
@@ -4941,6 +4952,96 @@ impl Launcher {
                 }
                 cy += b_h + 10.0;
 
+                // 3c. Live wall: a 15 s GPU loop over the backdrop (ha_launcher::live_wall).
+                // Each tile is the scene itself, drawn live by the same shader that fills the
+                // home page: a still would not show what the loop does.
+                ui.text(
+                    Face::SemiBold,
+                    12.5,
+                    content_x,
+                    cy,
+                    my3_accent(),
+                    "LIVE WALL",
+                );
+                cy += 24.0;
+                let lw_cols = crate::ha_launcher::live_wall::LiveWall::ALL.len();
+                let lw_gap = 8.0;
+                let lw_w = (content_w - lw_gap * (lw_cols as f32 - 1.0)) / lw_cols as f32;
+                let lw_h = 58.0;
+                for (idx, choice) in crate::ha_launcher::live_wall::LiveWall::ALL
+                    .into_iter()
+                    .enumerate()
+                {
+                    let rx = content_x + idx as f32 * (lw_w + lw_gap);
+                    let r = [rx, cy, lw_w, lw_h];
+                    let active = self.catalog.config.live_wall == choice;
+                    self.list_targets.push((r, Action::SelectLiveWall(choice)));
+                    if cy + lw_h >= list_top && cy <= list_bottom {
+                        ui.rounded(
+                            rx,
+                            cy,
+                            lw_w,
+                            lw_h,
+                            12.0,
+                            if active {
+                                my3_nav_active()
+                            } else {
+                                my3_card_bg()
+                            },
+                        );
+                        ui.stroke_rounded(
+                            rx,
+                            cy,
+                            lw_w,
+                            lw_h,
+                            12.0,
+                            if active { 1.8 } else { 1.0 },
+                            if active {
+                                my3_accent()
+                            } else {
+                                my3_card_border()
+                            },
+                        );
+                        // The scene itself, live (the whole wall in miniature); flat ground for None.
+                        match choice.scene() {
+                            Some(scene) => {
+                                // The whole scene in miniature, at the wall's own phase.
+                                let clock = [
+                                    self.live_wall.phase(),
+                                    scene,
+                                    ui.w / ui.h.max(1.0),
+                                    1.0,
+                                ];
+                                ui.live_wall(rx + 8.0, cy + 8.0, lw_w - 16.0, 26.0, clock);
+                            }
+                            None => {
+                                ui.rounded(
+                                    rx + 8.0,
+                                    cy + 8.0,
+                                    lw_w - 16.0,
+                                    26.0,
+                                    6.0,
+                                    color::hex(0x07030C, 255),
+                                );
+                            }
+                        }
+                        let fit_lbl =
+                            ui.fit_text(Face::SemiBold, 11.8, choice.label(), lw_w - 16.0);
+                        ui.text(
+                            Face::SemiBold,
+                            11.8,
+                            rx + 8.0,
+                            cy + 38.0,
+                            my3_text(),
+                            &fit_lbl,
+                        );
+                        if let Some(c) = ui.clip_rect(r) {
+                            self.targets.push((c, Action::SelectLiveWall(choice)));
+                        }
+                    }
+                }
+                cy += lw_h + 10.0;
+
                 // 4. Custom Accent Color Swatches + Hex Input
                 ui.text(
                     Face::SemiBold,
@@ -7044,6 +7145,11 @@ impl Launcher {
                 self.catalog.config.backdrop = choice;
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = format!("Backdrop: {}.", choice.label()).into();
+            }
+            Some(Action::SelectLiveWall(choice)) => {
+                self.catalog.config.live_wall = choice;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = format!("Live wall: {}.", choice.label()).into();
             }
             Some(Action::SelectThemePreset(preset)) => {
                 self.catalog.config.theme.apply_preset(preset);

@@ -636,6 +636,7 @@ mod tests {
             glint_uv: [0.0; 2],
             light: 0,
             text: 1,
+            wall: [0.0; 4],
         };
         let layout = ([1920, 1080], 2.0f32.to_bits(), 5, true);
         let start = Instant::now();

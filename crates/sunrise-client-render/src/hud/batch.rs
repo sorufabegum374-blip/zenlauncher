@@ -22,6 +22,11 @@ pub struct HudVertex {
     /// 1 for the GUI's text (`RenderPipelines.GUI_TEXT`), which a resource
     /// pack's text shader draws when it has one.
     pub text: u32,
+    /// `Blend::LiveWall` only: the quad's clock `[phase (radians, one turn per 15 s), scene
+    /// (0 aurora .. 1 forge), aspect, fade (0..1)]`. Kept on the vertices because a frame may
+    /// hold several walls — the screen's and the settings tiles' previews — on different
+    /// scenes, while the HUD uniform (`HudUniform`) is one per draw.
+    pub wall: [f32; 4],
 }
 /// A triangle clipped by a rectangle has at most seven vertices.
 type ClippedTriangle = SmallVec<[HudVertex; 7]>;
@@ -222,6 +227,13 @@ pub enum Blend {
     /// Alpha blending of [`HudBatch::quad_tiled`] quads: one sprite of the atlas repeated across
     /// each quad by the shader, so the geometry doesn't grow with the repeats.
     Tiled,
+    /// One of the launcher's live wallpapers (`hud.wgsl`, live wall): aurora curtains or a forge
+    /// glow, computed per pixel and repeating every 15 seconds without a seam. The shader needs
+    /// no texture; each quad's clock rides on its own vertices (`HudVertex::wall`) and its uv
+    /// spans 0..1 across the quad, so a frame holds the full-screen wall and the settings
+    /// tiles' previews (the same scene in miniature, each shaped by its own aspect) in one
+    /// batch. Drawn with `live_wall_pipeline`.
+    LiveWall,
 }
 impl Blend {
     pub(super) fn scissor(self) -> Option<[u32; 4]> {
@@ -438,6 +450,7 @@ impl HudBatch {
                 glint_uv: [0.0, 0.0],
                 light,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
     }
@@ -466,8 +479,32 @@ impl HudBatch {
                 glint_uv: [sprite.u0, sprite.v0],
                 light: extent,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
+    }
+
+    /// A live wallpaper (`hud.wgsl`, live wall) over the quad `p` (GUI pixels): `uv` spans
+    /// 0..1 across the quad, so the whole scene fills it — the screen's wall fills the screen
+    /// and a settings tile shows the same scene in miniature. `clock` is `[phase, scene,
+    /// aspect, fade]` (the aspect is the quad's own width / height) and rides on the quad's
+    /// vertices: several walls in one frame may be on different scenes or fading at
+    /// different times, while the HUD has one uniform per draw.
+    pub fn live_wall_uv(&mut self, p: [[f32; 2]; 4], uv: [[f32; 2]; 4], clock: [f32; 4]) {
+        let start = self.vertices.len();
+        for i in [0, 1, 2, 0, 2, 3] {
+            self.vertices.push(HudVertex {
+                pos: p[i],
+                uv: uv[i],
+                color: rgba(255, 255, 255, 255),
+                depth: 0.0,
+                glint_uv: [0.0, 0.0],
+                light: 0,
+                text: 0,
+                wall: clock,
+            });
+        }
+        self.blend_since(start, Blend::LiveWall);
     }
     /// A quad whose texture is the `GLINT_TEXTURING` sample at `glint_uv`;
     /// `uv` is the item's atlas UV, which the shader masks by.
@@ -487,6 +524,7 @@ impl HudBatch {
                 glint_uv: glint_uv[i],
                 light: 0,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
     }
@@ -504,6 +542,7 @@ impl HudBatch {
                 glint_uv: [0.0, 0.0],
                 light,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
     }
@@ -529,6 +568,7 @@ impl HudBatch {
                 glint_uv: glint_uv[i],
                 light: 0,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
     }
@@ -910,6 +950,7 @@ impl HudBatch {
                 glint_uv: [0.0, 0.0],
                 light: 0,
                 text: 0,
+                wall: [0.0; 4],
             });
         }
     }

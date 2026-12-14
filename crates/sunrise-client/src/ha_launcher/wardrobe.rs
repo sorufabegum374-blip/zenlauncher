@@ -26,6 +26,17 @@ pub(super) enum CloudAction {
     Upload,
     Cape(usize),
 }
+/// The character the wardrobe last rendered, in the shape a page draws: a
+/// 160x200 bitmap of 1-pixel-tall runs, plus the yaw it was shown at. The home
+/// page asks for this instead of running a second render — one character, two
+/// places that show it.
+pub(super) struct Figure {
+    /// (x, y, w, h) in the preview's own pixels, and its colour.
+    pub runs: Vec<([f32; 4], u32)>,
+    /// The yaw the preview was rendered at, so the home page can say it turns.
+    pub yaw: f32,
+}
+
 pub(super) struct Wardrobe {
     pub root: PathBuf,
     default_skin: PathBuf,
@@ -37,6 +48,8 @@ pub(super) struct Wardrobe {
     pub camera: preview::Camera,
     cache: cloud::Cache,
     pub view: [f32; 3],
+    /// The yaw the last render used, so the home page knows which side it sees.
+    figure_yaw: f32,
     worker: Option<mpsc::Receiver<(String, Result<(cloud::Cache, bool), String>)>>,
     bitmap: Vec<([f32; 4], u32)>,
     rect: [f32; 4],
@@ -72,6 +85,7 @@ impl Wardrobe {
             bitmap: vec![],
             rect: [0.0; 4],
             view: [0.0; 3],
+            figure_yaw: 0.0,
             fingers: Default::default(),
             note,
             damaged,
@@ -264,6 +278,29 @@ impl Wardrobe {
             self.preview();
         }
     }
+    /// The character as the home page draws it: what the wardrobe last rendered,
+    /// scaled into `[w, h]` dp with the figure centred and its feet on the line.
+    /// `None` when nothing has been rendered yet (the home page then shows the
+    /// face only, as it did before).
+    pub fn figure(&self, w: f32, h: f32) -> Option<Figure> {
+        if self.bitmap.is_empty() {
+            return None;
+        }
+        // The preview renders 160x200 with the body centred; scale to fit.
+        let scale = (w / 160.0).min(h / 200.0);
+        let ox = (w - 160.0 * scale) * 0.5;
+        let oy = h - 200.0 * scale;
+        let runs = self
+            .bitmap
+            .iter()
+            .map(|([x, y, rw, rh], colour)| ([ox + x * scale, oy + y * scale, rw * scale, rh * scale], *colour))
+            .collect();
+        Some(Figure {
+            runs,
+            yaw: self.figure_yaw,
+        })
+    }
+
     /// Puts one of the launcher's own presets on: the paint is imported into the
     /// wardrobe exactly as a player's PNG is (same store, same checks), so a
     /// preset can be exported, replaced or reset like any other skin, and the
@@ -541,6 +578,7 @@ impl Wardrobe {
         };
         let model = selection.model;
         let image = preview::render(&skin, cape.as_ref(), model, self.camera, [160, 200]);
+        self.figure_yaw = self.camera.yaw;
         self.bitmap.clear();
         for y in 0..image.height() {
             let mut x = 0;

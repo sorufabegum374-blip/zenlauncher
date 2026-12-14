@@ -397,6 +397,8 @@ pub(super) enum Action {
     ToggleInventoryControls,
     // Theme customization actions (Settings -> Launcher Settings -> Theme)
     SelectThemePreset(crate::ha_launcher::client::ui_theme::ThemePreset),
+    /// The art behind the plates (ha_launcher::backdrop::Backdrop).
+    SelectBackdrop(crate::ha_launcher::backdrop::Backdrop),
     SetThemeAppearance(crate::ha_launcher::client::ui_theme::ThemeAppearance),
     SetThemeBackgroundMode(crate::ha_launcher::client::ui_theme::BackgroundMode),
     SetGradientDirection(crate::ha_launcher::client::ui_theme::GradientDirection),
@@ -1196,6 +1198,21 @@ impl Launcher {
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
+        // The backdrop art, when the player chose one: drawn over the ground and
+        // under every plate. One image, stretched, so it costs one quad.
+        let backdrop = self.catalog.config.backdrop;
+        if let (Some(key), Some(pixels)) = (backdrop.key(), backdrop.rgba()) {
+            ui.image(
+                key,
+                crate::ha_launcher::backdrop::W,
+                crate::ha_launcher::backdrop::H,
+                &pixels,
+                0.0,
+                0.0,
+                w,
+                h,
+            );
+        }
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
         // Zenox Launcher: the brand leads, so it sits on its own cut plate — the
@@ -1680,16 +1697,49 @@ impl Launcher {
                             color::with_alpha(my3_accent(), a),
                         );
                     }
-                    ui.image(
-                        "zenlauncher.hero",
-                        crate::ha_launcher::zen_hero::HERO_W,
-                        crate::ha_launcher::zen_hero::HERO_H,
-                        crate::ha_launcher::zen_hero::HERO_RGBA,
-                        hero_x,
-                        hero_y,
-                        hero,
-                        hero,
-                    );
+                    // The character you are actually wearing, standing where the
+                    // icon used to be: the wardrobe renders it once and the home
+                    // page draws those runs. When nothing is rendered yet the icon
+                    // stays, so the card is never empty.
+                    let figure_h = card_h - 28.0;
+                    let figure_w = (figure_h * 0.8).min(hero * 2.2);
+                    match self.wardrobe.figure(figure_w, figure_h) {
+                        Some(figure) => {
+                            let fx = content_x + content_w - figure_w - 10.0;
+                            let fy = card_y + 12.0;
+                            // a soft floor shadow so the feet sit on something
+                            ui.rounded(
+                                fx + figure_w * 0.18,
+                                fy + figure_h - 5.0,
+                                figure_w * 0.64,
+                                9.0,
+                                4.5,
+                                color::with_alpha(0x000000, 0.35),
+                            );
+                            for ([rx, ry, rw, rh], colour) in &figure.runs {
+                                ui.rounded(
+                                    fx + rx,
+                                    fy + ry,
+                                    (*rw).max(0.5),
+                                    (*rh).max(0.5),
+                                    0.0,
+                                    *colour,
+                                );
+                            }
+                        }
+                        None => {
+                            ui.image(
+                                "zenlauncher.hero",
+                                crate::ha_launcher::zen_hero::HERO_W,
+                                crate::ha_launcher::zen_hero::HERO_H,
+                                crate::ha_launcher::zen_hero::HERO_RGBA,
+                                hero_x,
+                                hero_y,
+                                hero,
+                                hero,
+                            );
+                        }
+                    }
                 }
 
                 let title = ui.fit_text(
@@ -4799,6 +4849,98 @@ impl Launcher {
                 }
                 cy += p_rows as f32 * (p_h + p_gap) + 8.0;
 
+                // 3b. Backdrop: the art behind the plates (ha_launcher::backdrop).
+                ui.text(
+                    Face::SemiBold,
+                    12.5,
+                    content_x,
+                    cy,
+                    my3_accent(),
+                    "BACKDROP",
+                );
+                cy += 24.0;
+                let b_cols = crate::ha_launcher::backdrop::Backdrop::ALL.len();
+                let b_gap = 8.0;
+                let b_w = (content_w - b_gap * (b_cols as f32 - 1.0)) / b_cols as f32;
+                let b_h = 58.0;
+                for (idx, choice) in crate::ha_launcher::backdrop::Backdrop::ALL
+                    .into_iter()
+                    .enumerate()
+                {
+                    let rx = content_x + idx as f32 * (b_w + b_gap);
+                    let r = [rx, cy, b_w, b_h];
+                    let active = self.catalog.config.backdrop == choice;
+                    self.list_targets.push((r, Action::SelectBackdrop(choice)));
+                    if cy + b_h >= list_top && cy <= list_bottom {
+                        ui.rounded(
+                            rx,
+                            cy,
+                            b_w,
+                            b_h,
+                            12.0,
+                            if active {
+                                my3_nav_active()
+                            } else {
+                                my3_card_bg()
+                            },
+                        );
+                        ui.stroke_rounded(
+                            rx,
+                            cy,
+                            b_w,
+                            b_h,
+                            12.0,
+                            if active { 1.8 } else { 1.0 },
+                            if active {
+                                my3_accent()
+                            } else {
+                                my3_card_border()
+                            },
+                        );
+                        // A strip of the art itself, or the flat ground for None.
+                        match choice.rgba() {
+                            Some(pixels) => {
+                                if let Some(key) = choice.key() {
+                                    ui.image(
+                                        key,
+                                        crate::ha_launcher::backdrop::W,
+                                        crate::ha_launcher::backdrop::H,
+                                        &pixels,
+                                        rx + 8.0,
+                                        cy + 8.0,
+                                        b_w - 16.0,
+                                        26.0,
+                                    );
+                                }
+                            }
+                            None => {
+                                ui.rounded(
+                                    rx + 8.0,
+                                    cy + 8.0,
+                                    b_w - 16.0,
+                                    26.0,
+                                    6.0,
+                                    color::hex(0x07030C, 255),
+                                );
+                            }
+                        }
+                        let fit_lbl =
+                            ui.fit_text(Face::SemiBold, 11.8, choice.label(), b_w - 16.0);
+                        ui.text(
+                            Face::SemiBold,
+                            11.8,
+                            rx + 8.0,
+                            cy + 38.0,
+                            my3_text(),
+                            &fit_lbl,
+                        );
+                        if let Some(c) = ui.clip_rect(r) {
+                            self.targets.push((c, Action::SelectBackdrop(choice)));
+                        }
+                    }
+                }
+                cy += b_h + 10.0;
+
                 // 4. Custom Accent Color Swatches + Hex Input
                 ui.text(
                     Face::SemiBold,
@@ -6897,6 +7039,11 @@ impl Launcher {
                     Ok(()) => "Reports opened in Files. Copy or share a report from there.".into(),
                     Err(e) => e,
                 };
+            }
+            Some(Action::SelectBackdrop(choice)) => {
+                self.catalog.config.backdrop = choice;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = format!("Backdrop: {}.", choice.label()).into();
             }
             Some(Action::SelectThemePreset(preset)) => {
                 self.catalog.config.theme.apply_preset(preset);

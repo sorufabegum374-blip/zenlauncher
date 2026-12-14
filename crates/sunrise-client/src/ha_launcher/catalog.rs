@@ -144,6 +144,9 @@ pub struct Config {
     pub preset_edit_mode: String,
     #[serde(default)]
     pub theme: crate::ha_launcher::client::ui_theme::LauncherThemeConfig,
+    /// Which art the launcher draws under its plates (ha_launcher::backdrop).
+    #[serde(default)]
+    pub backdrop: crate::ha_launcher::backdrop::Backdrop,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

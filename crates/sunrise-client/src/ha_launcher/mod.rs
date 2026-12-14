@@ -14,6 +14,7 @@
 //! skips the launcher until the player turns that off there.
 #![allow(dead_code, clippy::all)]
 
+pub mod backdrop;
 pub mod catalog;
 pub mod device_preferences;
 pub mod display;

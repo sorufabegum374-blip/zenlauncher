@@ -153,6 +153,23 @@ impl Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    // `motion::reduced_motion` is process-global. Keep these clock tests from racing one
+    // another while the reduced-motion case temporarily changes it.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn test_lock() -> MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    struct RestoreReducedMotion(bool);
+
+    impl Drop for RestoreReducedMotion {
+        fn drop(&mut self) {
+            motion::set_reduced_motion(self.0);
+        }
+    }
 
     fn run(clock: &mut Clock, seconds: f32, choice: LiveWall) {
         let frame = 1.0 / 60.0;
@@ -165,6 +182,7 @@ mod tests {
 
     #[test]
     fn the_loop_turns_exactly_once_in_fifteen_seconds() {
+        let _guard = test_lock();
         let mut c = Clock::default();
         run(&mut c, PERIOD, LiveWall::Aurora);
         // One full turn of the circle lands back at the start (a frame's rounding either side).
@@ -181,6 +199,7 @@ mod tests {
 
     #[test]
     fn switching_scenes_dissolves_instead_of_cutting() {
+        let _guard = test_lock();
         let mut c = Clock::default();
         run(&mut c, 1.0, LiveWall::Aurora);
         assert!(c.visible > 0.99, "aurora is fully in: {}", c.visible);
@@ -196,6 +215,7 @@ mod tests {
 
     #[test]
     fn none_fades_the_wall_out_and_then_stops_asking_for_frames() {
+        let _guard = test_lock();
         let mut c = Clock::default();
         run(&mut c, 1.0, LiveWall::Forge);
         assert!(c.is_animating(LiveWall::Forge), "a shown wall animates");
@@ -212,6 +232,7 @@ mod tests {
 
     #[test]
     fn turning_the_wall_on_fades_it_in_from_nothing() {
+        let _guard = test_lock();
         let mut c = Clock::default();
         c.tick(1.0 / 60.0, LiveWall::Aurora);
         assert!(c.visible > 0.0 && c.visible < 0.05, "starts almost invisible: {}", c.visible);
@@ -222,6 +243,9 @@ mod tests {
 
     #[test]
     fn reduced_motion_holds_a_still_picture_and_asks_for_no_frames() {
+        let _guard = test_lock();
+        let was_reduced = motion::reduced_motion();
+        let _restore = RestoreReducedMotion(was_reduced);
         motion::set_reduced_motion(true);
         let mut c = Clock::default();
         run(&mut c, 2.0, LiveWall::Aurora);
@@ -232,11 +256,11 @@ mod tests {
         // Switching scene under reduced motion cuts, it does not pass through the mix.
         c.tick(1.0 / 60.0, LiveWall::Forge);
         assert_eq!(c.scene, 1.0, "cut, not dissolved");
-        motion::set_reduced_motion(false);
     }
 
     #[test]
     fn the_three_choices_are_none_aurora_forge() {
+        let _guard = test_lock();
         assert_eq!(LiveWall::ALL, [LiveWall::None, LiveWall::Aurora, LiveWall::Forge]);
         assert_eq!(LiveWall::None.scene(), None);
         assert_eq!(LiveWall::Aurora.scene(), Some(0.0));

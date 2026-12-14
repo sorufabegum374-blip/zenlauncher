@@ -414,5 +414,8 @@ fn wall_forge(x: f32, y: f32, ph: f32, aspect: f32) -> vec3<f32> {
     } else {
         col = mix(wall_aurora(x, y, ph, aspect), wall_forge(x, y, ph, aspect), scene);
     }
-    return vec4<f32>(col * fade, fade);
+    // The pipeline uses standard (non-premultiplied) ALPHA_BLENDING: keep the
+    // scene color straight and use fade only as its alpha, or the blend would
+    // apply fade twice to the color.
+    return vec4<f32>(col, fade);
 }

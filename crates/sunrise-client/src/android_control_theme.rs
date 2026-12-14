@@ -1251,7 +1251,7 @@ impl<'a> Ui<'a> {
 
     /// A solid triangle given in physical pixels: a quad whose last two corners
     /// sit on the third. Only the plate's cut corners use it.
-    fn triangle(&mut self, p: [[f32; 3]; 3], color: u32) {
+    fn triangle(&mut self, p: [[f32; 2]; 3], color: u32) {
         let s = self.scale;
         self.batch.quad(
             [

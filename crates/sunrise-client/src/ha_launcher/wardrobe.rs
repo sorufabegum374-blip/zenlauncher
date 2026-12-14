@@ -1142,18 +1142,18 @@ impl Wardrobe {
                 }
                 shown_items += 1;
                 let active = selected_preset.as_deref() == Some(preset.id);
-                ui.rounded(
-                    x,
-                    y,
-                    tile_w,
-                    tile_h,
-                    9.0,
-                    if active {
-                        theme.surface_selected
-                    } else {
-                        theme.surface
-                    },
-                );
+                let tile_fill = if active {
+                    theme.surface_selected
+                } else {
+                    theme.surface
+                };
+                // The preset tiles wear the same material as the launcher's plates.
+                let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
+                if glass > 0.01 {
+                    ui.glass(x, y, tile_w, tile_h, 9.0, tile_fill, glass);
+                } else {
+                    ui.rounded(x, y, tile_w, tile_h, 9.0, tile_fill);
+                }
                 ui.stroke_rounded(
                     x,
                     y,

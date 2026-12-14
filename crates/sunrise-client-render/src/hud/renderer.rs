@@ -290,13 +290,14 @@ impl HudRenderer {
             wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 40, shader_location: 6 },
         ];
         // `depth`: the model's depth test, and whether the run writes depth.
-        let create = |label, blend, fragment_entry, depth: Option<bool>| {
+        let create_with_vertex =
+            |label, blend, vertex_entry, fragment_entry, depth: Option<bool>| {
             let desc = wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&pipeline_layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some(vertex_entry),
                     compilation_options: Default::default(),
                     buffers: &[Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<HudVertex>() as u64,
@@ -328,6 +329,9 @@ impl HudRenderer {
             };
             let source = wgpu::ShaderSource::Wgsl(HUD_SHADER.into());
             Pipeline::new(device, &desc, source, coverage).expect("the HUD's coverage")
+        };
+        let create = |label, blend, fragment_entry, depth| {
+            create_with_vertex(label, blend, "vs_main", fragment_entry, depth)
         };
         let pipeline = create("HUD", wgpu::BlendState::ALPHA_BLENDING, "fs_main", None);
         let picture_pipeline = create(
@@ -418,11 +422,13 @@ impl HudRenderer {
             "fs_tiled",
             None,
         );
-        // The live wallpaper paints its own colour and alpha: no texture to sample, so
-        // `write_mask` stays ALL and the alpha-blend the HUD uses puts it under the plates.
-        let live_wall_pipeline = create(
+        // The wall vertex entry consumes HudVertex::wall at location 6 and outputs WallOut
+        // (including its per-quad clock) for fs_live_wall; vs_main has a different interface.
+        // It paints its own colour and alpha, so alpha blending puts it under the plates.
+        let live_wall_pipeline = create_with_vertex(
             "HUD live wall",
             wgpu::BlendState::ALPHA_BLENDING,
+            "vs_live_wall",
             "fs_live_wall",
             None,
         );

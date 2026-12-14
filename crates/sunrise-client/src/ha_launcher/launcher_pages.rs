@@ -1186,7 +1186,7 @@ impl Launcher {
         // ---- Top Header Bar (brand lockup ... account pill) ----
         // Zenox Launcher: the brand leads, so it sits on its own cut plate — the
         // launcher's shape (ui_theme::Ui::bevel) — rather than on the bare page.
-        plate_raised(ui, 10.0, 5.0, 34.0, 40.0);
+        plate_raised(&mut ui, 10.0, 5.0, 34.0, 40.0);
         ui.sunrise_logo(18.0, 12.0, 28.0);
         let account_name = self
             .login
@@ -1231,7 +1231,7 @@ impl Launcher {
         // shortened one.
         let name_size = ui.fit_size(Face::SemiBold, 16.0, "Zenox Launcher", brand_w - 30.0, 12.0);
         let name_w = ui.text_advance(Face::SemiBold, name_size, "Zenox Launcher");
-        plate(ui, 48.0, 4.0, name_w + 16.0, 42.0);
+        plate(&mut ui, 48.0, 4.0, name_w + 16.0, 42.0);
         ui.text(
             Face::SemiBold,
             name_size,

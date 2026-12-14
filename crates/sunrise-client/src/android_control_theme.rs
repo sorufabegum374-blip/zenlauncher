@@ -1183,6 +1183,88 @@ impl<'a> Ui<'a> {
         self.raw_fill(x1 - r, y0 + r, x1, y1 - r, color);
         self.corners(x0, y0, x1, y1, r, 0, color);
     }
+    /// A panel with two corners cut: the top-left and the bottom-right, by
+    /// `cut` dp. The pair that is left stays square, which is what makes the
+    /// shape read as a plate set down at an angle rather than a rounded card.
+    ///
+    /// The launcher's own shape (`ha_launcher::launcher_pages::plate`): one
+    /// quad per cut corner, so a page of these costs the phone's GPU nothing
+    /// worth counting.
+    pub fn bevel(&mut self, x: f32, y: f32, w: f32, h: f32, cut: f32, color: u32) {
+        if color >> 24 == 0 {
+            return;
+        }
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + w),
+            self.px_y(y + h),
+        );
+        let cut = (cut * self.density)
+            .round()
+            .min(((x1 - x0) / 2.0).floor())
+            .min(((y1 - y0) / 2.0).floor())
+            .max(0.0);
+        if cut < 1.0 {
+            self.raw_fill(x0, y0, x1, y1, color);
+            return;
+        }
+        self.raw_fill(x0 + cut, y0, x1, y1 - cut, color);
+        self.raw_fill(x0, y0 + cut, x1, y0 + cut, color);
+        self.raw_fill(x0 + cut, y1 - cut, x1 - cut, y1, color);
+        self.triangle([[x0 + cut, y0], [x0, y0 + cut], [x0, y0]], color);
+        self.triangle([[x1 - cut, y1], [x1, y1 - cut], [x1, y1]], color);
+    }
+
+    /// A one-pixel outline of [`Self::bevel`]: the same six edges, so a filled
+    /// plate and its edge never disagree.
+    pub fn bevel_border(&mut self, x: f32, y: f32, w: f32, h: f32, cut: f32, color: u32) {
+        if color >> 24 == 0 {
+            return;
+        }
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + w),
+            self.px_y(y + h),
+        );
+        let cut = (cut * self.density)
+            .round()
+            .min(((x1 - x0) / 2.0).floor())
+            .min(((y1 - y0) / 2.0).floor())
+            .max(0.0);
+        self.raw_fill(x0 + cut, y0, x1, y0 + 1.0, color);
+        self.raw_fill(x0, y0 + cut, x0 + 1.0, y1 - cut, color);
+        self.raw_fill(x1 - 1.0, y0 + cut, x1, y1 - cut, color);
+        self.raw_fill(x0 + cut, y1 - 1.0, x1 - cut, y1, color);
+        if cut >= 1.0 {
+            self.triangle(
+                [[x0 + cut, y0], [x0 + 1.0 + cut, y0], [x0, y0 + cut]],
+                color,
+            );
+            self.triangle(
+                [[x1 - cut, y1], [x1 - 1.0 - cut, y1], [x1, y1 - cut]],
+                color,
+            );
+        }
+    }
+
+    /// A solid triangle given in physical pixels: a quad whose last two corners
+    /// sit on the third. Only the plate's cut corners use it.
+    fn triangle(&mut self, p: [[f32; 3]; 3], color: u32) {
+        let s = self.scale;
+        self.batch.quad(
+            [
+                [p[0][0] / s, p[0][1] / s],
+                [p[1][0] / s, p[1][1] / s],
+                [p[2][0] / s, p[2][1] / s],
+                [p[2][0] / s, p[2][1] / s],
+            ],
+            [[0.0, 0.0]; 4],
+            color,
+        );
+    }
+
     /// A 1px rounded border.
     pub fn border(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, color: u32) {
         if color >> 24 == 0 {

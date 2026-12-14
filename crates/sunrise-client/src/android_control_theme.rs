@@ -1265,6 +1265,58 @@ impl<'a> Ui<'a> {
         );
     }
 
+    /// Liquid glass, done the way a phone can afford it: the plate is drawn as
+    /// three stacked layers instead of a blurred copy of the screen behind it.
+    ///
+    /// Read from Cryogenic's liquid glass (Kotlin/AGSL) as a brief, re-written
+    /// here for this renderer: that one refracts a recorded backdrop through an
+    /// SDF lens in a runtime shader, which needs a render target and a shader
+    /// pass. This draws: a tinted body, a lighter top-half sheen, and a rim that
+    /// is bright where light would hit (top and left) and dim at the foot. On a
+    /// phone that is already holding 391 MiB free, the difference in the hand is
+    /// small and the difference in frame time is not.
+    ///
+    /// `strength` 0..1 scales the sheen and the rim together, so one slider can
+    /// turn the effect down on a slow device.
+    pub fn glass(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        cut: f32,
+        tint: u32,
+        strength: f32,
+    ) {
+        let strength = strength.clamp(0.0, 1.0);
+        if strength <= 0.01 || tint >> 24 == 0 {
+            return;
+        }
+        self.bevel(x, y, w, h, cut, tint);
+        // Sheen over the top third: the light that would pass through the glass.
+        let sheen = color::with_alpha(0xffffff, 0.055 * strength);
+        self.bevel(x + 1.0, y + 1.0, w - 2.0, (h * 0.34).max(3.0), (cut * 0.9).max(0.0), sheen);
+        // Rim: bright at the top and the left, dim at the bottom-right.
+        let hi = color::with_alpha(0xffffff, 0.22 * strength);
+        let lo = color::with_alpha(0xffffff, 0.07 * strength);
+        self.bevel_border(x, y, w, h, cut, hi);
+        self.bevel_border(x, y + h - 1.0, w, 1.0, 0.0, lo);
+        // The two cut corners catch a little light of their own.
+        let x0 = self.px_x(x);
+        let y0 = self.px_y(y);
+        let x1 = self.px_x(x + w);
+        let cut_px = (cut * self.density).max(3.0);
+        self.triangle(
+            [[x0 + cut_px, y0 + 1.0], [x0 + 1.0 + cut_px * 0.55, y0 + 1.0], [x0 + 1.0, y0 + 1.0 + cut_px * 0.55]],
+            color::with_alpha(0xffffff, 0.30 * strength),
+        );
+        let y1 = self.px_y(y + h);
+        self.triangle(
+            [[x1 - cut_px, y1 - 1.0], [x1 - 1.0 - cut_px * 0.55, y1 - 1.0], [x1 - 1.0, y1 - 1.0 - cut_px * 0.55]],
+            color::with_alpha(0xffffff, 0.12 * strength),
+        );
+    }
+
     /// A 1px rounded border.
     pub fn border(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, color: u32) {
         if color >> 24 == 0 {
@@ -2560,6 +2612,8 @@ pub struct LauncherThemeConfig {
     pub gradient_end_hex: String,
     pub gradient_mid_pos: f32,
     pub use_three_stops: bool,
+    /// 0..1: how much glass the plates carry (see `ResolvedTheme::glass_strength`).
+    pub glass_strength: f32,
 }
 
 impl Default for LauncherThemeConfig {
@@ -2569,6 +2623,7 @@ impl Default for LauncherThemeConfig {
             preset: ThemePreset::Custom,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Solid,
+            glass_strength: 0.8,
             custom_bg_hex: "#07030C".into(),
             custom_surface_hex: "#150A22".into(),
             custom_accent_hex: "#9320F8".into(),
@@ -2670,6 +2725,11 @@ pub struct ResolvedTheme {
     pub text_muted: u32,
     pub success: u32,
     pub danger: u32,
+    /// How much glass the launcher's plates carry: 0 draws the flat cut plate,
+    /// 1 the full sheen and rim (`Ui::glass`). A setting, not a constant, so a
+    /// phone that is already tight on frame time can turn it down without
+    /// losing the shape.
+    pub glass_strength: f32,
 }
 
 impl Default for ResolvedTheme {
@@ -2684,6 +2744,10 @@ impl LauncherThemeConfig {
             self.gradient_mid_pos = 0.50;
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
+        if !self.glass_strength.is_finite() {
+            self.glass_strength = 0.8;
+        }
+        self.glass_strength = self.glass_strength.clamp(0.0, 1.0);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
             self.custom_bg_hex = "#13111C".into();
         }
@@ -2866,6 +2930,7 @@ impl LauncherThemeConfig {
             text_muted: color::hex(text_muted_rgb, 255),
             success: color::hex(if is_light { 0x15803D } else { 0x4ADE80 }, 255),
             danger: color::hex(if is_light { 0xDC2626 } else { 0xF87171 }, 255),
+            glass_strength: self.glass_strength.clamp(0.0, 1.0),
         }
     }
 }
@@ -2958,6 +3023,25 @@ pub mod motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glass_strength_survives_a_saved_config_and_is_clamped() {
+        // A config saved before the setting existed loads with the default.
+        let old: LauncherThemeConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.glass_strength, 0.8);
+        // Nonsense is clamped, not trusted.
+        let mut wild = LauncherThemeConfig::default();
+        wild.glass_strength = 7.0;
+        wild.sanitize();
+        assert_eq!(wild.glass_strength, 1.0);
+        let mut nan = LauncherThemeConfig::default();
+        nan.glass_strength = f32::NAN;
+        nan.sanitize();
+        assert_eq!(nan.glass_strength, 0.8);
+        // And what resolve() hands the renderer is inside the range.
+        let resolved = wild.resolve();
+        assert!((0.0..=1.0).contains(&resolved.glass_strength));
+    }
 
     #[test]
     fn atlas_reload_regenerates_text_and_corners_at_the_same_address() {

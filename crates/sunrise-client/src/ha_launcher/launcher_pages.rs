@@ -832,7 +832,14 @@ fn page_icon(page: Page) -> Icon {
 /// launcher uses. Pages draw sections and sheets with this, so every panel on a
 /// page has the same corner and the same edge weight.
 fn plate(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
-    ui.bevel(x, y, w, h, PLATE_CUT, my3_surface());
+    // Glass first (the sheen and the rim), then the plate's own edge so the
+    // shape stays crisp at any size.
+    let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
+    if glass > 0.01 {
+        ui.glass(x, y, w, h, PLATE_CUT, my3_surface(), glass);
+    } else {
+        ui.bevel(x, y, w, h, PLATE_CUT, my3_surface());
+    }
     ui.bevel_border(x, y, w, h, PLATE_CUT, my3_border());
 }
 
@@ -843,7 +850,12 @@ const PLATE_CUT: f32 = 14.0;
 /// A raised plate: the same shape over the page's own ground, for the one panel
 /// a screen leads with.
 fn plate_raised(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
-    ui.bevel(x, y, w, h, PLATE_CUT, my3_card_bg());
+    let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
+    if glass > 0.01 {
+        ui.glass(x, y, w, h, PLATE_CUT, my3_card_bg(), glass);
+    } else {
+        ui.bevel(x, y, w, h, PLATE_CUT, my3_card_bg());
+    }
     ui.bevel_border(x, y, w, h, PLATE_CUT, my3_card_border());
 }
 

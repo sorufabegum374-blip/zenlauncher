@@ -6,7 +6,8 @@ Under the hood nothing is hidden: the Rust game engine is a modified copy of Sta
 
 - Upstream: https://github.com/starling-client/starling
 - Upstream branch: `starling`
-- Base commit: `f7104d9e49374e834aa0ff3b76a2b6f8a8ae1e75`
+- Original base before the v0.9.2 sync: `f7104d9e49374e834aa0ff3b76a2b6f8a8ae1e75`
+- Current source tree: Starling `v0.9.2` mirror (sync commits `a7b9fed5` and `dd0cfaea`; see **Build base** below)
 - Horizon: https://playhorizon.dev/
 
 ## Credits

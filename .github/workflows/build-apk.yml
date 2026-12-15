@@ -118,3 +118,24 @@ jobs:
           path: |
             target/android/*.apk
           retention-days: 90
+
+  # The APK matrix compiles but does not run Rust unit tests. Keep the renderer/LOD suite as a host gate too.
+  renderer-tests:
+    name: renderer and LOD unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      CARGO_BUILD_JOBS: 3
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the pinned Rust toolchain
+        run: bash tools/ci/rustup_install.sh --profile minimal
+
+      - name: Test renderer and far-terrain LOD
+        run: cargo test --locked -p sunrise-client-render --lib

@@ -718,9 +718,63 @@ pub const INTEGRATED_LOD_DISTANCE: u32 = 128;
 pub(crate) fn lod_capped(info: &wgpu::AdapterInfo) -> bool {
     info.device_type == wgpu::DeviceType::IntegratedGpu && !info.name.starts_with("Apple")
 }
+
+/// The current LOD-radius policy from Android's available system memory. The
+/// one device point recorded in PLAN-2026-12-14-BN is 391 MiB available -> 32
+/// chunks; the wider buckets are conservative caps, not FPS guarantees.
+#[cfg(any(target_os = "android", test))]
+fn lod_memory_cap_for_available(available_bytes: Option<u64>) -> u32 {
+    const MIB: u64 = 1024 * 1024;
+    let Some(available) = available_bytes else {
+        // If Android does not expose MemAvailable, choose the conservative phone radius.
+        return 32;
+    };
+    if available < 256 * MIB {
+        0
+    } else if available < 512 * MIB {
+        32
+    } else if available < 1024 * MIB {
+        64
+    } else if available < 2048 * MIB {
+        128
+    } else {
+        256
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+fn parse_mem_available_bytes(meminfo: &str) -> Option<u64> {
+    meminfo.lines().find_map(|line| {
+        let value = line.strip_prefix("MemAvailable:")?;
+        let mut fields = value.split_whitespace();
+        let kib = fields.next()?.parse::<u64>().ok()?;
+        (fields.next()? == "kB").then(|| kib.saturating_mul(1024))
+    })
+}
+
+/// Sample once when far terrain is first enabled. A fixed per-session cap avoids
+/// replanning the quadtree if MemAvailable fluctuates around a threshold.
+#[cfg(target_os = "android")]
+fn android_lod_memory_cap() -> u32 {
+    static CAP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *CAP.get_or_init(|| {
+        let available = fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|text| parse_mem_available_bytes(&text));
+        lod_memory_cap_for_available(available)
+    })
+}
+
 /// A LOD distance as far terrain uses it on this adapter, at `far_detail`.
 pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: FarDetail) -> u32 {
-    let distance = distance.min(crate::lod::MAX_CHUNKS);
+    if distance == 0 {
+        return 0;
+    }
+    let mut distance = distance.min(crate::lod::MAX_CHUNKS);
+    #[cfg(target_os = "android")]
+    {
+        distance = distance.min(android_lod_memory_cap());
+    }
     if !lod_capped(info) {
         distance
     } else if far_detail == FarDetail::Mobile {
@@ -2254,6 +2308,29 @@ mod tests {
             assert_eq!(mobile.lod_distance_on(&hd620), twice);
             assert_eq!(mobile.lod_distance_on(&discrete), distance);
         }
+    }
+
+    #[test]
+    fn android_lod_radius_uses_available_ram_buckets() {
+        const MIB: u64 = 1024 * 1024;
+        let cap = |mib| lod_memory_cap_for_available(Some(mib * MIB));
+        assert_eq!(cap(391), 32, "the recorded low-memory point");
+        assert_eq!(cap(255), 0, "leave no far terrain below 256 MiB available");
+        assert_eq!(cap(256), 32);
+        assert_eq!(cap(511), 32);
+        assert_eq!(cap(512), 64);
+        assert_eq!(cap(1024), 128);
+        assert_eq!(cap(2048), 256);
+        assert_eq!(lod_memory_cap_for_available(None), 32, "safe when procfs is unavailable");
+        assert_eq!(256u32.min(cap(391)), 32, "the requested radius is clamped too");
+    }
+
+    #[test]
+    fn memavailable_parser_reads_kib_and_rejects_malformed_values() {
+        let info = "MemTotal: 2097152 kB\nMemFree: 12000 kB\nMemAvailable: 400384 kB\n";
+        assert_eq!(parse_mem_available_bytes(info), Some(400384 * 1024));
+        assert_eq!(parse_mem_available_bytes("MemAvailable: nope kB\n"), None);
+        assert_eq!(parse_mem_available_bytes("MemFree: 400384 kB\n"), None);
     }
 
     #[test]

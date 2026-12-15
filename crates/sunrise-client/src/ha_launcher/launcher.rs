@@ -895,8 +895,9 @@ pub(super) fn write_ultra_game_options(catalog: &Catalog, home: &std::path::Path
                 wrote.push_str(&format!("{key}={value}\n"));
             }
         };
-        // Far terrain: 64 chunks of low-detail terrain is what a 2 GB phone renders for free;
-        // "Reduced" coarsens it further, which is invisible past this distance.
+        // Ask for up to 64 chunks of far terrain. On Android the renderer caps this from
+        // MemAvailable before planning (the recorded 391 MiB point resolves to 32 chunks;
+        // below 256 MiB it turns LOD off). These are memory-policy buckets, not FPS promises.
         add("lodDistance", "64");
         add("farDetail", "reduced");
         add("caveCulling", "true");

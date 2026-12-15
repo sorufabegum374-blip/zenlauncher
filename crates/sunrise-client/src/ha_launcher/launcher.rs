@@ -896,8 +896,9 @@ pub(super) fn write_ultra_game_options(catalog: &Catalog, home: &std::path::Path
             }
         };
         // Ask for up to 64 chunks of far terrain. On Android the renderer caps this from
-        // MemAvailable before planning (the recorded 391 MiB point resolves to 32 chunks;
-        // below 256 MiB it turns LOD off). These are memory-policy buckets, not FPS promises.
+        // MemAvailable before planning. The earlier plan's 391 MiB "free" example maps to
+        // 32 chunks only if that number means MemAvailable; below 256 MiB, LOD is off.
+        // These are unvalidated memory-policy buckets, not FPS promises.
         add("lodDistance", "64");
         add("farDetail", "reduced");
         add("caveCulling", "true");

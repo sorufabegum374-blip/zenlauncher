@@ -720,8 +720,9 @@ pub(crate) fn lod_capped(info: &wgpu::AdapterInfo) -> bool {
 }
 
 /// The current LOD-radius policy from Android's available system memory. The
-/// one device point recorded in PLAN-2026-12-14-BN is 391 MiB available -> 32
-/// chunks; the wider buckets are conservative caps, not FPS guarantees.
+/// earlier plan mentions 391 MiB "free" but does not establish that this means
+/// `MemAvailable` or report a validated device measurement. If interpreted as
+/// `MemAvailable`, that example falls in the 32-chunk bucket; no FPS is promised.
 #[cfg(any(target_os = "android", test))]
 fn lod_memory_cap_for_available(available_bytes: Option<u64>) -> u32 {
     const MIB: u64 = 1024 * 1024;
@@ -765,15 +766,18 @@ fn android_lod_memory_cap() -> u32 {
     })
 }
 
-/// A LOD distance as far terrain uses it on this adapter, at `far_detail`.
-pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: FarDetail) -> u32 {
+fn lod_distance_capped_with_memory_cap(
+    distance: u32,
+    info: &wgpu::AdapterInfo,
+    far_detail: FarDetail,
+    memory_cap: Option<u32>,
+) -> u32 {
     if distance == 0 {
         return 0;
     }
     let mut distance = distance.min(crate::lod::MAX_CHUNKS);
-    #[cfg(target_os = "android")]
-    {
-        distance = distance.min(android_lod_memory_cap());
+    if let Some(memory_cap) = memory_cap {
+        distance = distance.min(memory_cap);
     }
     if !lod_capped(info) {
         distance
@@ -782,6 +786,18 @@ pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: 
     } else {
         distance.min(INTEGRATED_LOD_DISTANCE)
     }
+}
+
+/// A LOD distance as far terrain uses it on this adapter, at `far_detail`.
+pub fn lod_distance_capped(distance: u32, info: &wgpu::AdapterInfo, far_detail: FarDetail) -> u32 {
+    if distance == 0 {
+        return 0;
+    }
+    #[cfg(target_os = "android")]
+    let memory_cap = Some(android_lod_memory_cap());
+    #[cfg(not(target_os = "android"))]
+    let memory_cap = None;
+    lod_distance_capped_with_memory_cap(distance, info, far_detail, memory_cap)
 }
 impl Graphics {
     /// `lod_distance` as far terrain uses it on this adapter.
@@ -2296,25 +2312,58 @@ mod tests {
                 lod_distance: distance,
                 ..Graphics::default()
             };
-            assert_eq!(g.lod_distance_on(&hd620), capped);
-            assert_eq!(g.lod_distance_on(&m4), distance);
-            assert_eq!(g.lod_distance_on(&discrete), distance);
+            assert_eq!(
+                lod_distance_capped_with_memory_cap(distance, &hd620, g.far_detail, None),
+                capped
+            );
+            assert_eq!(
+                lod_distance_capped_with_memory_cap(distance, &m4, g.far_detail, None),
+                distance
+            );
+            assert_eq!(
+                lod_distance_capped_with_memory_cap(distance, &discrete, g.far_detail, None),
+                distance
+            );
             // Mobile far detail goes twice as far on an integrated GPU.
             let mobile = Graphics {
                 far_detail: FarDetail::Mobile,
                 ..g
             };
             let twice = distance.min(INTEGRATED_MOBILE_LOD_DISTANCE);
-            assert_eq!(mobile.lod_distance_on(&hd620), twice);
-            assert_eq!(mobile.lod_distance_on(&discrete), distance);
+            assert_eq!(
+                lod_distance_capped_with_memory_cap(distance, &hd620, mobile.far_detail, None),
+                twice
+            );
+            assert_eq!(
+                lod_distance_capped_with_memory_cap(distance, &discrete, mobile.far_detail, None),
+                distance
+            );
         }
+
+        // The injected Android memory cap composes with (rather than replacing) adapter caps.
+        assert_eq!(
+            lod_distance_capped_with_memory_cap(256, &discrete, FarDetail::Full, Some(32)),
+            32
+        );
+        assert_eq!(
+            lod_distance_capped_with_memory_cap(256, &hd620, FarDetail::Full, Some(256)),
+            INTEGRATED_LOD_DISTANCE
+        );
+        assert_eq!(
+            lod_distance_capped_with_memory_cap(256, &hd620, FarDetail::Mobile, Some(64)),
+            64
+        );
+        assert_eq!(
+            lod_distance_capped_with_memory_cap(0, &discrete, FarDetail::Full, Some(32)),
+            0
+        );
     }
 
     #[test]
     fn android_lod_radius_uses_available_ram_buckets() {
         const MIB: u64 = 1024 * 1024;
         let cap = |mib| lod_memory_cap_for_available(Some(mib * MIB));
-        assert_eq!(cap(391), 32, "the recorded low-memory point");
+        assert_eq!(cap(391), 32, "the plan's example if interpreted as MemAvailable");
         assert_eq!(cap(255), 0, "leave no far terrain below 256 MiB available");
         assert_eq!(cap(256), 32);
         assert_eq!(cap(511), 32);

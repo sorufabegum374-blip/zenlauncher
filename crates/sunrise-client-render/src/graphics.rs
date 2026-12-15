@@ -2363,15 +2363,27 @@ mod tests {
     fn android_lod_radius_uses_available_ram_buckets() {
         const MIB: u64 = 1024 * 1024;
         let cap = |mib| lod_memory_cap_for_available(Some(mib * MIB));
-        assert_eq!(cap(391), 32, "the plan's example if interpreted as MemAvailable");
+        assert_eq!(
+            cap(391),
+            32,
+            "the plan's example if interpreted as MemAvailable"
+        );
         assert_eq!(cap(255), 0, "leave no far terrain below 256 MiB available");
         assert_eq!(cap(256), 32);
         assert_eq!(cap(511), 32);
         assert_eq!(cap(512), 64);
         assert_eq!(cap(1024), 128);
         assert_eq!(cap(2048), 256);
-        assert_eq!(lod_memory_cap_for_available(None), 32, "safe when procfs is unavailable");
-        assert_eq!(256u32.min(cap(391)), 32, "the requested radius is clamped too");
+        assert_eq!(
+            lod_memory_cap_for_available(None),
+            32,
+            "safe when procfs is unavailable"
+        );
+        assert_eq!(
+            256u32.min(cap(391)),
+            32,
+            "the requested radius is clamped too"
+        );
     }
 
     #[test]

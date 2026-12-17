@@ -1,4 +1,4 @@
-name: Build ZenLauncher 32-bit dev APK
+name: Build and publish ZenLauncher ARM64 Dev APK
 
 "on":
   workflow_dispatch:
@@ -7,12 +7,14 @@ permissions:
   contents: write
 
 jobs:
-  build-armv7-dev:
-    name: build (armeabi-v7a, dev)
+  build-arm64-dev:
+    name: build (arm64-v8a, dev)
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: dd29678c41fbcbe99961c082372b5dafaf9f91b0
 
       - uses: actions/setup-python@v5
         with:
@@ -37,7 +39,7 @@ jobs:
       - name: Install Rust for 32-bit Android and cargo-ndk
         run: |
           bash tools/ci/rustup_install.sh --profile minimal \
-            --component rust-src --target armv7-linux-androideabi
+            --component rust-src --target aarch64-linux-android
           cargo install cargo-ndk --version 3.5.4 --locked
 
       - name: Make room for the build
@@ -55,9 +57,9 @@ jobs:
           echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_DEV_CODEGEN_UNITS=1" >> "$GITHUB_ENV"
 
-      - name: Build the 32-bit dev APK
+      - name: Build the 64-bit dev APK
         env:
-          ABI: armeabi-v7a
+          ABI: arm64-v8a
           PROFILE: dev
           MALLOC_ARENA_MAX: "1"
           MALLOC_TRIM_THRESHOLD_: "65536"
@@ -66,26 +68,58 @@ jobs:
 
       - name: Verify the APK
         run: |
-          apk=target/android/zenlauncher-0.9.2-armeabi-v7a.apk
+          apk=target/android/zenlauncher-0.9.2-arm64-v8a.apk
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           unzip -t "$apk"
+          unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libsunrise_android.so
+          for pin in \
+            '462af2b60f8b787a1337160bb13329b802e35c1549e998b02d5bb0312f5dbedb yellow-background.mp4' \
+            '945c40d787e86c49ae2587dbae31a7adb4d8c19e25368d22628614e2467b850a purple-background.mp4'; do
+            read -r hash entry <<< "$pin"
+            actual=$(unzip -p "$apk" "assets/wallpapers/$entry" | sha256sum)
+            test "${actual%% *}" = "$hash"
+            printf '%s  %s\n' "$hash" "$entry"
+          done
           sha256sum "$apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: zenlauncher-dev-apk-armeabi-v7a
-          path: target/android/zenlauncher-0.9.2-armeabi-v7a.apk
+          name: zenlauncher-dev-apk-arm64-v8a
+          path: target/android/zenlauncher-0.9.2-arm64-v8a.apk
           retention-days: 90
 
-      - name: Make verified APK retrievable from the session branch
+      - name: Verify both complete APKs and publish the Dev pre-release
         if: github.ref == 'refs/heads/arena/ff7bce9f-zenlauncher'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: dd29678c41fbcbe99961c082372b5dafaf9f91b0
+          ARMV7_TRANSFER: 1711e02a3a0ebc962140611fb59040349f74f3e6
         run: |
-          apk=target/android/zenlauncher-0.9.2-armeabi-v7a.apk
-          mkdir -p artifacts
-          sha256sum "$apk" | sed 's|target/android/||' > artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.sha256
-          split -b 45M -d "$apk" artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.part
-          git add artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.*
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Transfer verified ARMv7 dev APK [skip ci]'
-          git push origin HEAD:refs/heads/arena/ff7bce9f-zenlauncher
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          git fetch --no-tags --depth=2 origin "$ARMV7_TRANSFER"
+          test "$(git rev-parse "$ARMV7_TRANSFER^")" = "$SOURCE"
+          out="$RUNNER_TEMP/dev-release"
+          mkdir -p "$out"
+          armv7=zenlauncher-0.9.2-armeabi-v7a.apk
+          arm64=zenlauncher-0.9.2-arm64-v8a.apk
+          for part in 00 01 02; do
+            git show "$ARMV7_TRANSFER:artifacts/$armv7.part$part"
+          done > "$out/$armv7"
+          cp "target/android/$arm64" "$out/$arm64"
+          cd "$out"
+          printf '%s  %s\n' ed4e066481c3d51f1fa10ca27647061fbc87272280c4e0d93cbd9faf81688c84 "$armv7" | sha256sum -c
+          for apk in "$armv7" "$arm64"; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+            unzip -tq "$apk"
+            sha256sum "$apk" > "$apk.sha256"
+            cat "$apk.sha256"
+          done
+          tag="v0.9.2-dev-dd29678c-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          test -z "$(git ls-remote origin "refs/tags/$tag")"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+            --target "$SOURCE" --title 'ZenLauncher 0.9.2 Dev — Android ARMv7 and ARM64' \
+            --notes "Debug-signed development APKs, not a stable production release. Both use Cargo profile dev and source commit $SOURCE. Signatures and archive integrity were verified; no device testing was performed." \
+            "$armv7" "$arm64" "$armv7.sha256" "$arm64.sha256"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false

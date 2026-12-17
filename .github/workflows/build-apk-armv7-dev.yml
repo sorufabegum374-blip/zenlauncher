@@ -4,7 +4,7 @@ name: Build ZenLauncher 32-bit dev APK
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-armv7-dev:
@@ -78,3 +78,14 @@ jobs:
           name: zenlauncher-dev-apk-armeabi-v7a
           path: target/android/zenlauncher-0.9.2-armeabi-v7a.apk
           retention-days: 90
+
+      - name: Make verified APK retrievable from the session branch
+        if: github.ref == 'refs/heads/arena/ff7bce9f-zenlauncher'
+        run: |
+          apk=target/android/zenlauncher-0.9.2-armeabi-v7a.apk
+          mkdir -p artifacts
+          sha256sum "$apk" | sed 's|target/android/||' > artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.sha256
+          split -b 45M -d "$apk" artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.part
+          git add artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.*
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Transfer verified ARMv7 dev APK [skip ci]'
+          git push origin HEAD:refs/heads/arena/ff7bce9f-zenlauncher

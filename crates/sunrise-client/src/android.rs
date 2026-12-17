@@ -241,13 +241,13 @@ pub fn video_wallpaper_frame() -> Option<VideoWallpaperFrame> {
         if buffer.is_null() {
             return Ok(None);
         }
-        let capacity = env.get_direct_buffer_capacity(&buffer)?;
+        let capacity = env.get_direct_buffer_capacity((&buffer).into())?;
         let expected = size_of::<u64>() + FRAME_BYTES;
         if capacity != expected {
             log::warn!("FURUES video wallpaper: unexpected direct-buffer size {capacity}");
             return Ok(None);
         }
-        let address = env.get_direct_buffer_address(&buffer)?;
+        let address = env.get_direct_buffer_address((&buffer).into())?;
         if address.is_null() {
             return Ok(None);
         }

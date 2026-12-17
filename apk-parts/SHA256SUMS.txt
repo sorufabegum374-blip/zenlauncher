@@ -1,1 +1,0 @@
-0b4e7e73f9a05b97e430d6534dc1bbfc0a527ab52469eb2014963da4a4cb9140  target/android/zenlauncher-0.9.2-armeabi-v7a.apk

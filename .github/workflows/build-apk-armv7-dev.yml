@@ -83,12 +83,14 @@ jobs:
           MALLOC_TRIM_THRESHOLD_: "65536"
           MALLOC_MMAP_THRESHOLD_: "65536"
         # On failure the log tail is committed to this branch (the workspace cannot read
-        # Actions logs), so the error is retrievable over plain git.
+        # Actions logs) and the error lines are emitted as annotations, which the API serves.
         run: |
           set -o pipefail
-          python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE" 2>&1 | tee "$RUNNER_TEMP/build-diag.log"
-          status=${PIPESTATUS[0]}
+          status=0
+          python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE" 2>&1 | tee "$RUNNER_TEMP/build-diag.log" || status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
+            grep -E '^error(\[[^]]+\])?:' "$RUNNER_TEMP/build-diag.log" | head -40 | while IFS= read -r line; do echo "::error::$line"; done || true
+            grep -E '^\s+--> ' "$RUNNER_TEMP/build-diag.log" | head -40 | while IFS= read -r line; do echo "::error::${line}"; done || true
             tail -c 400000 "$RUNNER_TEMP/build-diag.log" > build-diag.log
             git config user.name "github-actions[bot]"
             git config user.email "41888282+github-actions[bot]@users.noreply.github.com"

@@ -67,7 +67,7 @@ final class SunriseImport {
             @Override
             public void run() {
                 WorkService.hold(activity, REASON,
-                        "Bringing your worlds over from Horizon Android", true);
+                        "Importing worlds from an earlier launcher", true);
                 try {
                     String said = bring(activity, tree);
                     if (said != null) {
@@ -99,7 +99,7 @@ final class SunriseImport {
      */
     private static String bring(Activity activity, Uri tree) {
         if (!AUTHORITY.equals(tree.getAuthority())) {
-            return "That is not Horizon Android's folder: pick Sunrise in the list of places";
+            return "That is not a recognised world or pack folder. Choose the previous launcher's data folder and try again.";
         }
         ContentResolver files = activity.getContentResolver();
         File inbox = new File(activity.getFilesDir(), "import-inbox");
@@ -128,9 +128,9 @@ final class SunriseImport {
             }
         } catch (IOException | RuntimeException e) {
             android.util.Log.w("starling", "could not read Horizon Android's folder", e);
-            return "Could not read Horizon Android's files: close Horizon Android, then try again";
+            return "Could not read that folder. Close the other launcher, then try again.";
         }
-        return brought == 0 ? "Horizon Android has no worlds or resource packs there" : null;
+        return brought == 0 ? "No worlds or resource packs were found in the selected folder." : null;
     }
 
     /** One world or pack into the inbox: 1 when it went, 0 for anything else. */
@@ -255,7 +255,7 @@ final class SunriseImport {
 
     /** A name the inbox can hold (LauncherActivity's rule): no folders, no ".part" at its end. */
     private static String safe(String name) {
-        String clean = name == null || name.isEmpty() ? "Horizon Android" : name;
+        String clean = name == null || name.isEmpty() ? "Imported folder" : name;
         clean = clean.replaceAll("[/\\\\:*?\"<>|]", "_");
         return clean.endsWith(".part") ? clean + "_" : clean;
     }

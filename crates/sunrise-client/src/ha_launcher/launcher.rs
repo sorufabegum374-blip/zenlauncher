@@ -157,7 +157,7 @@ impl Launcher {
             if let Err(error) = catalog.config.save(&home) {
                 log::warn!("Could not save graphics recovery choice: {error}");
             }
-            catalog.status = "Zenox Launcher closed in the graphics driver last time. Using OpenGL ES; you can change Rendering mode in Settings.".into();
+            catalog.status = "FURUES Launcher closed in the graphics driver last time. Using OpenGL ES; you can change Rendering mode in Settings.".into();
         }
         crate::ha_launcher::configure_input_mode(catalog.config.input_host);
         crate::ha_launcher::client::ui_theme::set_ui_scale_percent(catalog.config.ui_scale_percent);
@@ -266,7 +266,7 @@ impl Launcher {
             return Ok(());
         }
         let window = Arc::new(
-            events.create_window(Window::default_attributes().with_title("Zenox Launcher"))?,
+            events.create_window(Window::default_attributes().with_title("FURUES Launcher"))?,
         );
         crate::ha_launcher::display::prepare(&window)?;
         // Starling's prepared resources, when there are any yet: the launcher shows before the

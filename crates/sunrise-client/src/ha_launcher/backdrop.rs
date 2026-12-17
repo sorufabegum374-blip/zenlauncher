@@ -28,10 +28,10 @@ fn rgba(rgb: &[u8]) -> Vec<u8> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Backdrop {
-    /// The flat theme ground (what the launcher had).
-    #[default]
+    /// The flat theme ground.
     None,
     /// Violet and teal aurora ribbons on near-black.
+    #[default]
     Aurora,
     /// Ember light rising from the lower left on charcoal.
     Forge,
@@ -58,12 +58,22 @@ impl Backdrop {
         }
     }
 
-    /// The art's RGBA pixels, if this choice has one.
-    pub fn rgba(self) -> Option<Vec<u8>> {
+    /// The art's cached RGBA pixels, if this choice has one. This accessor runs each frame.
+    pub fn rgba(self) -> Option<&'static [u8]> {
+        static AURORA: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        static FORGE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
         match self {
             Backdrop::None => None,
-            Backdrop::Aurora => Some(rgba(include_bytes!("backdrop/aurora.rgb"))),
-            Backdrop::Forge => Some(rgba(include_bytes!("backdrop/forge.rgb"))),
+            Backdrop::Aurora => Some(
+                AURORA
+                    .get_or_init(|| rgba(include_bytes!("backdrop/aurora.rgb")))
+                    .as_slice(),
+            ),
+            Backdrop::Forge => Some(
+                FORGE
+                    .get_or_init(|| rgba(include_bytes!("backdrop/forge.rgb")))
+                    .as_slice(),
+            ),
         }
     }
 }
@@ -82,6 +92,9 @@ mod tests {
         }
         assert!(Backdrop::None.rgba().is_none());
         assert_eq!(Backdrop::ALL.len(), 3);
-        assert_eq!(Backdrop::default(), Backdrop::None);
+        assert_eq!(Backdrop::default(), Backdrop::Aurora);
+        let first = Backdrop::Aurora.rgba().unwrap();
+        let second = Backdrop::Aurora.rgba().unwrap();
+        assert_eq!(first.as_ptr(), second.as_ptr(), "backdrop pixels are cached");
     }
 }

@@ -330,7 +330,7 @@ pub fn play(installed: bool) -> Result<(), String> {
     };
     if !crate::android::call_restart(&message) {
         let _ = std::fs::remove_file(marker);
-        return Err("Android could not start Zenox Launcher. Try again.".into());
+        return Err("Android could not start FURUES Launcher. Try again.".into());
     }
     Ok(())
 }

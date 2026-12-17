@@ -1,0 +1,12 @@
+FURUES Launcher video wallpaper assets
+
+These two background videos are the `background01.file` entries extracted from the Drive-provided
+RussoViller Cryogenic theme bundles:
+
+- RussoViller-Yellow-Theme.cryo → yellow-background.mp4
+- RussoViller-Purple-Theme.cryo → purple-background.mp4
+
+FURUES includes the videos as optional launcher backgrounds. No Cryogenic launcher source code,
+APK, hero, portrait, or file-manager assets are included; the small FURUES poster previews are
+rendered from these same background clips. This attribution records the source bundles and does
+not make an independent claim about ownership or license terms.

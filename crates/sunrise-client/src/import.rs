@@ -684,6 +684,63 @@ mod tests {
     }
 
     #[test]
+    fn a_horizon_native_mod_is_adopted_and_installed_as_a_valid_native_bundle() {
+        let dir = scratch("horizon-native");
+        let places = Places {
+            game: dir.join("game"),
+            resources: dir.join("resources"),
+        };
+        let hmod = dir.join("m.hmod");
+        zip_of(
+            &hmod,
+            &[
+                (
+                    "horizon-mod.toml",
+                    br#"id = "m"
+name = "M"
+version = "1.0.0"
+api = "0.2"
+
+[native]
+game = "26.3"
+horizon = "0123456789abcdef0123456789abcdef01234567"
+"#,
+                ),
+                (
+                    "Cargo.toml",
+                    br#"[package]
+name = "m"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+"#,
+                ),
+                ("src/lib.rs", br#"use horizon_mod_api as mod_api;"#),
+            ],
+        );
+
+        let installed = install(&hmod, "m.hmod", &places).unwrap();
+        assert_eq!(installed.kind, Kind::NativeMod);
+        let bundle_path = places.game.join("sunrise-native-mods/m.hnmod");
+        assert!(bundle_path.is_file());
+        let expected_origin = {
+            use sha2::Digest;
+            format!("{:x}", sha2::Sha256::digest(fs::read(&hmod).unwrap()))
+        };
+        assert_eq!(
+            sunrise_mod_package::horizon::origin(&bundle_path).as_deref(),
+            Some(expected_origin.as_str())
+        );
+        let bundle = sunrise_mod_package::index::native::Bundle::read(&bundle_path).unwrap();
+        assert_eq!(bundle.manifest.id, "m");
+        assert!(!bundle
+            .files
+            .contains_key(sunrise_mod_package::horizon::ORIGIN));
+    }
+
+    #[test]
     fn imports_land_where_the_game_reads_them_without_overwriting() {
         let dir = scratch("install");
         let places = Places {

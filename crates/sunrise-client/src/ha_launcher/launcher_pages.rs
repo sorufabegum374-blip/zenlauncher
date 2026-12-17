@@ -3,7 +3,7 @@ use crate::ha_launcher::catalog::SettingsCategory;
 use crate::ha_launcher::client::{
     android_display::DisplayOption,
     osk::Output,
-    ui_theme::{Icon, color},
+    ui_theme::{Icon, color, lerp_color},
 };
 #[path = "display_settings.rs"]
 mod display_settings;
@@ -401,6 +401,8 @@ pub(super) enum Action {
     SelectBackdrop(crate::ha_launcher::backdrop::Backdrop),
     /// The 15 s GPU loop over that art (ha_launcher::live_wall::LiveWall).
     SelectLiveWall(crate::ha_launcher::live_wall::LiveWall),
+    /// A full MP4 background from one of the selectable Cryogenic wallpaper bundles.
+    SelectVideoWallpaper(crate::ha_launcher::video_wallpaper::VideoWallpaper),
     SetThemeAppearance(crate::ha_launcher::client::ui_theme::ThemeAppearance),
     SetThemeBackgroundMode(crate::ha_launcher::client::ui_theme::BackgroundMode),
     SetGradientDirection(crate::ha_launcher::client::ui_theme::GradientDirection),
@@ -467,20 +469,40 @@ pub(super) fn button_rounded(
     radius: f32,
 ) {
     let [x, y, w, h] = rect;
-    ui.rounded(
-        x,
-        y,
-        w,
-        h,
-        radius,
-        if accent {
-            my3_accent()
-        } else {
-            my3_surface_high()
-        },
-    );
-    if !accent {
-        ui.border(x, y, w, h, radius, my3_border());
+    let active_theme = crate::ha_launcher::client::ui_theme::active_theme();
+    if accent {
+        let accent = my3_accent();
+        let gradient_end = lerp_color(accent, color::hex(0x000000, 255), 0.12);
+        ui.rounded_gradient(x, y, w, h, radius, accent, gradient_end);
+        ui.rounded(
+            x + radius * 0.65,
+            y + 1.0,
+            (w - radius * 1.3).max(0.0),
+            1.2,
+            0.6,
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.22),
+        );
+        ui.stroke_rounded(
+            x,
+            y,
+            w,
+            h,
+            radius,
+            1.0,
+            color::with_alpha(color::hex(0xDDF8FF, 255), 0.30),
+        );
+    } else {
+        ui.frosted_glass(
+            x,
+            y,
+            w,
+            h,
+            radius,
+            my3_surface_high(),
+            active_theme.accent,
+            active_theme.glass_strength * 0.72,
+        );
+        ui.stroke_rounded(x, y, w, h, radius, 1.0, my3_border());
     }
     let padding = (w * 0.10).clamp(8.0, 14.0);
     let font = if w < 90.0 {
@@ -832,35 +854,115 @@ fn page_icon(page: Page) -> Icon {
     }
 }
 
-/// A plate: the launcher's panel shape, filled and edged, at the one cut the
-/// launcher uses. Pages draw sections and sheets with this, so every panel on a
-/// page has the same corner and the same edge weight.
+/// Shared Frostline panel material: translucent fill, a cool rim and a consistent rounded edge.
 fn plate(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
-    // Glass first (the sheen and the rim), then the plate's own edge so the
-    // shape stays crisp at any size.
-    let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
-    if glass > 0.01 {
-        ui.glass(x, y, w, h, PLATE_CUT, my3_surface(), glass);
-    } else {
-        ui.bevel(x, y, w, h, PLATE_CUT, my3_surface());
-    }
-    ui.bevel_border(x, y, w, h, PLATE_CUT, my3_border());
+    // Rounded frost glass: a translucent body, cool upper rim and a crisp theme border.
+    let theme = crate::ha_launcher::client::ui_theme::active_theme();
+    ui.frosted_glass(
+        x,
+        y,
+        w,
+        h,
+        PLATE_RADIUS,
+        my3_surface(),
+        theme.accent,
+        theme.glass_strength,
+    );
+    ui.stroke_rounded(x, y, w, h, PLATE_RADIUS, 1.0, my3_border());
 }
 
-/// The cut, in dp. Small next to a 40 dp row: enough to see, not enough to
-/// take a row's height.
-const PLATE_CUT: f32 = 14.0;
+/// Rounded corner size in dp, large enough to make the launcher read as a soft glass surface.
+const PLATE_RADIUS: f32 = 16.0;
 
-/// A raised plate: the same shape over the page's own ground, for the one panel
-/// a screen leads with.
+/// A raised frosted card over the page ground, used for the screen's leading content.
 fn plate_raised(ui: &mut Ui, x: f32, y: f32, w: f32, h: f32) {
-    let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
-    if glass > 0.01 {
-        ui.glass(x, y, w, h, PLATE_CUT, my3_card_bg(), glass);
-    } else {
-        ui.bevel(x, y, w, h, PLATE_CUT, my3_card_bg());
+    let theme = crate::ha_launcher::client::ui_theme::active_theme();
+    ui.frosted_glass(
+        x,
+        y,
+        w,
+        h,
+        PLATE_RADIUS,
+        my3_card_bg(),
+        theme.accent,
+        theme.glass_strength,
+    );
+    ui.stroke_rounded(x, y, w, h, PLATE_RADIUS, 1.0, my3_card_border());
+}
+
+fn draw_dashboard_shortcuts(
+    ui: &mut Ui,
+    targets: &mut Vec<([f32; 4], Action)>,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+) {
+    let theme = crate::ha_launcher::client::ui_theme::active_theme();
+    ui.text(Face::SemiBold, 11.0, x + 2.0, y + 3.0, theme.accent, "QUICK ACCESS");
+    let shortcuts = [
+        (Page::Mods, "MOD CATALOG"),
+        (Page::Packs, "RESOURCE PACKS"),
+        (Page::Shaders, "SHADER LIBRARY"),
+        (Page::Installed, "INSTALLED CONTENT"),
+        (Page::Skins, "SKINS & CAPES"),
+        (Page::Settings, "LAUNCHER SETTINGS"),
+    ];
+    let columns = 2usize;
+    let gap = 8.0;
+    let header_h = 23.0;
+    let card_w = ((w - gap) / columns as f32).max(72.0);
+    let card_h = ((h - header_h - gap * 2.0) / 3.0).max(42.0);
+    for (index, (page, detail)) in shortcuts.into_iter().enumerate() {
+        let column = index % columns;
+        let row = index / columns;
+        let rect = [
+            x + column as f32 * (card_w + gap),
+            y + header_h + row as f32 * (card_h + gap),
+            card_w,
+            card_h,
+        ];
+        ui.frosted_glass(
+            rect[0],
+            rect[1],
+            rect[2],
+            rect[3],
+            14.0,
+            theme.surface_dim,
+            theme.accent,
+            theme.glass_strength * 0.82,
+        );
+        ui.stroke_rounded(rect[0], rect[1], rect[2], rect[3], 14.0, 1.0, theme.border);
+        let icon_size = 16.0;
+        ui.icon(
+            page_icon(page),
+            rect[0] + 9.0,
+            rect[1] + (rect[3] - icon_size) * 0.5,
+            icon_size,
+            theme.accent,
+        );
+        let text_x = rect[0] + 31.0;
+        let text_w = (rect[2] - 48.0).max(26.0);
+        let label = ui.fit_text(Face::SemiBold, 10.5, page.name(), text_w);
+        ui.text(
+            Face::SemiBold,
+            10.5,
+            text_x,
+            rect[1] + rect[3] * 0.5 - 10.0,
+            theme.text_primary,
+            &label,
+        );
+        let detail = ui.fit_text(Face::Regular, 8.8, detail, text_w);
+        ui.text(
+            Face::Regular,
+            8.8,
+            text_x,
+            rect[1] + rect[3] * 0.5 + 4.0,
+            theme.text_muted,
+            &detail,
+        );
+        targets.push((rect, Action::Page(page)));
     }
-    ui.bevel_border(x, y, w, h, PLATE_CUT, my3_card_border());
 }
 
 fn icon_action_button(
@@ -1200,20 +1302,54 @@ impl Launcher {
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
-        // The backdrop art, when the player chose one: drawn over the ground and
-        // under every plate. One image, stretched, so it costs one quad.
-        let backdrop = self.catalog.config.backdrop;
-        if let (Some(key), Some(pixels)) = (backdrop.key(), backdrop.rgba()) {
-            ui.image_plain(
+        let video_wallpaper = self.catalog.config.video_wallpaper;
+        crate::android::set_video_wallpaper(video_wallpaper);
+        if let (Some(key), Some(frame)) = (
+            video_wallpaper.key(),
+            crate::android::video_wallpaper_frame(),
+        ) {
+            ui.video_image_cover(
                 key,
-                crate::ha_launcher::backdrop::W,
-                crate::ha_launcher::backdrop::H,
-                &pixels,
+                crate::ha_launcher::video_wallpaper::FRAME_WIDTH,
+                crate::ha_launcher::video_wallpaper::FRAME_HEIGHT,
+                frame.sequence,
+                &frame.rgba,
                 0.0,
                 0.0,
                 w,
                 h,
             );
+        } else if let (Some(key), Some(pixels)) =
+            (video_wallpaper.key(), video_wallpaper.preview())
+        {
+            // Keep the selected bundle visible before MediaCodec delivers its first frame or if
+            // the device has no usable H.264 decoder; this is only a poster, never a fake loop.
+            ui.image_cover(
+                key,
+                crate::ha_launcher::video_wallpaper::PREVIEW_WIDTH,
+                crate::ha_launcher::video_wallpaper::PREVIEW_HEIGHT,
+                pixels,
+                0.0,
+                0.0,
+                w,
+                h,
+            );
+        } else {
+            // The art behind the plates (ha_launcher::backdrop) remains the fallback when no MP4
+            // is selected. Draw it over the ground and under the live wallpaper and every plate.
+            let backdrop = self.catalog.config.backdrop;
+            if let (Some(key), Some(pixels)) = (backdrop.key(), backdrop.rgba()) {
+                ui.image_plain(
+                    key,
+                    crate::ha_launcher::backdrop::W,
+                    crate::ha_launcher::backdrop::H,
+                    &pixels,
+                    0.0,
+                    0.0,
+                    w,
+                    h,
+                );
+            }
         }
         // The live wallpaper, when the player chose one: a 15 s GPU loop computed per pixel
         // (hud.wgsl, live wall). It sits over the static art and under every plate; its fade
@@ -1242,20 +1378,23 @@ impl Launcher {
         let pill_h = 36.0;
 
         let eq_btn_rect = [pill_x - 44.0, pill_y, 36.0, pill_h];
-        ui.rounded(
+        ui.frosted_glass(
             eq_btn_rect[0],
             eq_btn_rect[1],
             eq_btn_rect[2],
             eq_btn_rect[3],
             pill_h * 0.5,
             my3_surface(),
+            active_th.accent,
+            active_th.glass_strength * 0.7,
         );
-        ui.border(
+        ui.stroke_rounded(
             eq_btn_rect[0],
             eq_btn_rect[1],
             eq_btn_rect[2],
             eq_btn_rect[3],
             pill_h * 0.5,
+            1.0,
             my3_border(),
         );
         ui.icon(
@@ -1312,8 +1451,25 @@ impl Launcher {
         );
 
         // Top-right Account Selector Pill with circular avatar head, username, and chevron.
-        ui.rounded(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, my3_surface());
-        ui.border(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, my3_border());
+        ui.frosted_glass(
+            pill_x,
+            pill_y,
+            pill_w,
+            pill_h,
+            pill_h * 0.5,
+            my3_surface(),
+            active_th.accent,
+            active_th.glass_strength * 0.72,
+        );
+        ui.stroke_rounded(
+            pill_x,
+            pill_y,
+            pill_w,
+            pill_h,
+            pill_h * 0.5,
+            1.0,
+            my3_border(),
+        );
         ui.avatar_head_2d(pill_x + 6.0, pill_y + 4.0, 28.0, &account_name);
         if self.login.signed_in {
             ui.rounded(pill_x + 26.0, pill_y + 24.0, 9.0, 9.0, 4.5, my3_bg());
@@ -1347,13 +1503,25 @@ impl Launcher {
 
         // ---- Left Vertical Navigation Rail + Smooth Gliding Active Pill ----
         let sidebar_w = if w < 560.0 { 136.0 } else { 184.0 };
-        ui.rounded(
-            sidebar_w,
-            56.0,
+        let rail_rect = [5.0, 52.0, sidebar_w - 10.0, (h - 62.0).max(10.0)];
+        ui.frosted_glass(
+            rail_rect[0],
+            rail_rect[1],
+            rail_rect[2],
+            rail_rect[3],
+            22.0,
+            active_th.sidebar_bg,
+            active_th.accent,
+            active_th.glass_strength * 0.76,
+        );
+        ui.stroke_rounded(
+            rail_rect[0],
+            rail_rect[1],
+            rail_rect[2],
+            rail_rect[3],
+            22.0,
             1.0,
-            (h - 68.0).max(10.0),
-            0.0,
-            my3_border(),
+            my3_card_border(),
         );
         let nav_start_y = 62.0;
         let nav_step = ((h - nav_start_y - 14.0) / 6.0).clamp(36.0, 48.0);
@@ -1386,6 +1554,15 @@ impl Launcher {
             nav_h * 0.5,
             my3_nav_active(),
         );
+        ui.stroke_rounded(
+            10.0,
+            self.anim.nav_pill_y,
+            sidebar_w - 20.0,
+            nav_h,
+            nav_h * 0.5,
+            1.0,
+            color::with_alpha(my3_accent(), 0.48),
+        );
 
         for (i, page) in Page::ALL.iter().enumerate() {
             let nx = 10.0;
@@ -1398,7 +1575,7 @@ impl Launcher {
                 nx + 14.0,
                 ny + (nav_h - 17.0) * 0.5,
                 17.0,
-                fg,
+                if selected { my3_accent() } else { fg },
             );
             let label = ui.fit_text(Face::Medium, 13.5, page.name(), nw - 42.0);
             ui.text(
@@ -1546,6 +1723,12 @@ impl Launcher {
                     Action::CancelInstall,
                 );
             } else {
+                let dashboard_split = content_w >= 680.0;
+                let launch_card_w = if dashboard_split {
+                    (content_w * 0.59).min(content_w - 250.0).max(360.0)
+                } else {
+                    content_w
+                };
                 // A welcome line over the card, the way a desktop launcher opens (the player's
                 // own name when there is one): the Play page had no greeting and the card began
                 // straight under the header, so the screen read as a form.
@@ -1598,7 +1781,7 @@ impl Launcher {
                         _ => None,
                     }
                 };
-                let greet = ui.fit_text(Face::SemiBold, 21.0, &greet, content_w - 8.0);
+                let greet = ui.fit_text(Face::SemiBold, 21.0, &greet, launch_card_w - 8.0);
                 ui.text(
                     Face::SemiBold,
                     21.0,
@@ -1607,7 +1790,7 @@ impl Launcher {
                     my3_text(),
                     &greet,
                 );
-                let sub = ui.fit_text(Face::Regular, 13.0, &sub, content_w - 8.0);
+                let sub = ui.fit_text(Face::Regular, 13.0, &sub, launch_card_w - 8.0);
                 ui.text(
                     Face::Regular,
                     13.0,
@@ -1619,12 +1802,12 @@ impl Launcher {
                 // The measurement, small, right of the greeting: no card of its own, so the
                 // Play page keeps one thing to press.
                 if let Some(measured) = &measured {
-                    let line = ui.fit_text(Face::Medium, 11.0, measured, content_w * 0.56);
+                    let line = ui.fit_text(Face::Medium, 11.0, measured, launch_card_w * 0.56);
                     let w_line = ui.text_advance(Face::Medium, 11.0, &line);
                     ui.text(
                         Face::Medium,
                         11.0,
-                        content_x + content_w - w_line - 2.0,
+                        content_x + launch_card_w - w_line - 2.0,
                         32.0 + slide_y,
                         color::with_alpha(my3_muted(), 0.85),
                         &line,
@@ -1673,14 +1856,15 @@ impl Launcher {
                 }
                 let card_y = 106.0 + slide_y;
                 let card_h = (h - 218.0).clamp(190.0, 250.0);
-                // The card sits on a violet edge - one hairline of the accent along the top,
-                // fainter than a border, so it reads as light rather than a box.
-                ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
-                ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
+                // Frostline's original dashboard centers on a translucent launch card. The
+                // low-cost plate renderer keeps the effect adjustable without a backdrop blur pass.
+                plate_raised(&mut ui, content_x, card_y, launch_card_w, card_h);
+                // Keep the FURUES accent as a hairline along the top, so it reads as light,
+                // not a second border around the panel.
                 ui.rounded(
                     content_x + 18.0,
                     card_y,
-                    content_w - 36.0,
+                    launch_card_w - 36.0,
                     1.5,
                     0.75,
                     color::with_alpha(my3_accent(), 0.55),
@@ -1690,11 +1874,11 @@ impl Launcher {
                 // with a halo behind it. A phone's launcher should look like the icon it was
                 // opened from; the card had a title and nothing else above the button.
                 let hero = (card_h * 0.34).clamp(46.0, 74.0);
-                let hero_x = content_x + content_w - hero - 18.0;
+                let hero_x = content_x + launch_card_w - hero - 18.0;
                 let hero_y = card_y + 14.0;
                 // The hero owns the card's right side, so both text lines stop before it.
                 let text_w = (hero_x - (content_x + 22.0) - 10.0).max(120.0);
-                if hero_x > content_x + content_w * 0.55 {
+                if hero_x > content_x + launch_card_w * 0.55 {
                     // The halo: three plates, each larger and fainter, so the edge is soft
                     // without a blur pass the phone cannot afford.
                     for (k, a) in [(0.14_f32, 0.05_f32), (0.07, 0.07), (0.0, 0.10)] {
@@ -1716,7 +1900,7 @@ impl Launcher {
                     let figure_w = (figure_h * 0.8).min(hero * 2.2);
                     match self.wardrobe.figure(figure_w, figure_h) {
                         Some(figure) => {
-                            let fx = content_x + content_w - figure_w - 10.0;
+                            let fx = content_x + launch_card_w - figure_w - 10.0;
                             let fy = card_y + 12.0;
                             // a soft floor shadow so the feet sit on something
                             ui.rounded(
@@ -1725,7 +1909,7 @@ impl Launcher {
                                 figure_w * 0.64,
                                 9.0,
                                 4.5,
-                                color::with_alpha(0x000000, 0.35),
+                                color::with_alpha(color::hex(0x000000, 255), 0.35),
                             );
                             for ([rx, ry, rw, rh], colour) in &figure.runs {
                                 ui.rounded(
@@ -1793,8 +1977,18 @@ impl Launcher {
                 );
 
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
-                let play_w = content_w.min(256.0);
                 let is_launching = self.launching;
+                let compact_actions = launch_card_w <= 390.0;
+                let compact_profile_w = (launch_card_w * 0.46).clamp(78.0, 132.0);
+                // Keep both primary actions on the first screen on phone-width layouts. The
+                // profile chooser used to disappear below 390dp of content; the reference keeps
+                // its version control in the visible launch-action card, so keep FURUES' chooser
+                // reachable here as well.
+                let play_w = if compact_actions && !is_launching {
+                    (launch_card_w - compact_profile_w - 8.0).max(64.0)
+                } else {
+                    launch_card_w.min(256.0)
+                };
                 if is_launching {
                     let radius = 19.0;
                     ui.rounded(content_x, btn_y, play_w, 46.0, radius, my3_accent_soft());
@@ -1818,29 +2012,62 @@ impl Launcher {
                         },
                     );
                 } else {
+                    let play_label = if self.error.is_some() {
+                        "Try again"
+                    } else if installed && compact_actions {
+                        "Play"
+                    } else if installed {
+                        "Play Minecraft 26.3"
+                    } else if compact_actions {
+                        "Set up"
+                    } else {
+                        "Set up Zenox Launcher"
+                    };
                     button(
                         &mut ui,
                         &mut self.targets,
                         [content_x, btn_y, play_w, 46.0],
-                        if self.error.is_some() {
-                            "Try again"
-                        } else if installed {
-                            "Play Minecraft 26.3"
-                        } else {
-                            "Set up Zenox Launcher"
-                        },
+                        play_label,
                         Action::Play,
                         true,
                     );
+
+                    if compact_actions {
+                        let profile_label = if launch_card_w < 200.0 {
+                            format!("Profile {}", self.catalog.config.profile + 1)
+                        } else {
+                            format!("Profile {} v", self.catalog.config.profile + 1)
+                        };
+                        button(
+                            &mut ui,
+                            &mut self.targets,
+                            [content_x + play_w + 8.0, btn_y, compact_profile_w, 46.0],
+                            &profile_label,
+                            Action::Profile,
+                            false,
+                        );
+                    } else if launch_card_w > 390.0 {
+                        let profile_w = (launch_card_w - play_w - 12.0).min(134.0);
+                        button(
+                            &mut ui,
+                            &mut self.targets,
+                            [content_x + play_w + 12.0, btn_y, profile_w, 46.0],
+                            &format!("Profile {} v", self.catalog.config.profile + 1),
+                            Action::Profile,
+                            false,
+                        );
+                    }
                 }
-                if content_w > 390.0 && !is_launching {
-                    button(
+                if dashboard_split {
+                    let shortcuts_x = content_x + launch_card_w + 14.0;
+                    let shortcuts_w = (content_w - launch_card_w - 14.0).max(220.0);
+                    draw_dashboard_shortcuts(
                         &mut ui,
                         &mut self.targets,
-                        [content_x + play_w + 12.0, btn_y, 134.0, 46.0],
-                        &format!("Profile {} v", self.catalog.config.profile + 1),
-                        Action::Profile,
-                        false,
+                        shortcuts_x,
+                        card_y,
+                        shortcuts_w,
+                        card_h,
                     );
                 }
             }
@@ -2532,7 +2759,7 @@ impl Launcher {
             if self.anim.intro_elapsed >= intro_len {
                 self.anim.intro_done = true;
             } else {
-                ui.draw_sunrise_intro(self.anim.intro_elapsed, 1.0, "");
+                ui.draw_mojang_java_intro(self.anim.intro_elapsed);
                 self.targets.clear();
                 self.list_targets.clear();
                 self.targets.push(([0.0, 0.0, w, h], Action::SkipIntro));
@@ -4952,7 +5179,112 @@ impl Launcher {
                 }
                 cy += b_h + 10.0;
 
-                // 3c. Live wall: a 15 s GPU loop over the backdrop (ha_launcher::live_wall).
+                // 3c. Cryogenic bundle wallpapers: full MP4 playback on the home backdrop.
+                ui.text(
+                    Face::SemiBold,
+                    12.5,
+                    content_x,
+                    cy,
+                    my3_accent(),
+                    "VIDEO WALLPAPER",
+                );
+                cy += 24.0;
+                let video_choices = crate::ha_launcher::video_wallpaper::VideoWallpaper::ALL;
+                let video_cols = 3;
+                let video_gap = 8.0;
+                let video_w =
+                    (content_w - video_gap * (video_cols as f32 - 1.0)) / video_cols as f32;
+                let video_h = 80.0;
+                for (idx, choice) in video_choices.into_iter().enumerate() {
+                    let rx = content_x + idx as f32 * (video_w + video_gap);
+                    let r = [rx, cy, video_w, video_h];
+                    let active = self.catalog.config.video_wallpaper == choice;
+                    self.list_targets
+                        .push((r, Action::SelectVideoWallpaper(choice)));
+                    if cy + video_h >= list_top && cy <= list_bottom {
+                        ui.rounded(
+                            rx,
+                            cy,
+                            video_w,
+                            video_h,
+                            12.0,
+                            if active {
+                                my3_nav_active()
+                            } else {
+                                my3_card_bg()
+                            },
+                        );
+                        ui.stroke_rounded(
+                            rx,
+                            cy,
+                            video_w,
+                            video_h,
+                            12.0,
+                            if active { 1.8 } else { 1.0 },
+                            if active {
+                                my3_accent()
+                            } else {
+                                my3_card_border()
+                            },
+                        );
+                        if let (Some(key), Some(preview)) = (choice.key(), choice.preview()) {
+                            ui.image_cover(
+                                key,
+                                crate::ha_launcher::video_wallpaper::PREVIEW_WIDTH,
+                                crate::ha_launcher::video_wallpaper::PREVIEW_HEIGHT,
+                                preview,
+                                rx + 8.0,
+                                cy + 7.0,
+                                video_w - 16.0,
+                                34.0,
+                            );
+                        } else {
+                            ui.rounded(
+                                rx + 8.0,
+                                cy + 7.0,
+                                video_w - 16.0,
+                                34.0,
+                                7.0,
+                                color::hex(0x07030C, 255),
+                            );
+                        }
+                        let fit_label = ui.fit_text(
+                            Face::SemiBold,
+                            11.2,
+                            choice.label(),
+                            video_w - 16.0,
+                        );
+                        ui.text(
+                            Face::SemiBold,
+                            11.2,
+                            rx + 8.0,
+                            cy + 44.0,
+                            my3_text(),
+                            &fit_label,
+                        );
+                        let fit_subtitle = ui.fit_text(
+                            Face::Regular,
+                            8.6,
+                            choice.subtitle(),
+                            video_w - 16.0,
+                        );
+                        ui.text(
+                            Face::Regular,
+                            8.6,
+                            rx + 8.0,
+                            cy + 60.0,
+                            my3_muted(),
+                            &fit_subtitle,
+                        );
+                        if let Some(c) = ui.clip_rect(r) {
+                            self.targets
+                                .push((c, Action::SelectVideoWallpaper(choice)));
+                        }
+                    }
+                }
+                cy += video_h + 10.0;
+
+                // 3d. Live wall: a 15 s GPU loop over the backdrop (ha_launcher::live_wall).
                 // Each tile is the scene itself, drawn live by the same shader that fills the
                 // home page: a still would not show what the loop does.
                 ui.text(
@@ -7151,6 +7483,17 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = format!("Live wall: {}.", choice.label()).into();
             }
+            Some(Action::SelectVideoWallpaper(choice)) => {
+                self.catalog.config.video_wallpaper = choice;
+                crate::android::set_video_wallpaper(choice);
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = match choice {
+                    crate::ha_launcher::video_wallpaper::VideoWallpaper::None => {
+                        "Video wallpaper off; the selected backdrop/live wall remains active.".into()
+                    }
+                    _ => format!("Video wallpaper: {}.", choice.label()).into(),
+                };
+            }
             Some(Action::SelectThemePreset(preset)) => {
                 self.catalog.config.theme.apply_preset(preset);
                 crate::ha_launcher::client::ui_theme::set_active_theme(
@@ -7289,7 +7632,7 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = "Theme reset to Sunrise default (Obsidian Violet).".into();
+                self.catalog.status = "Theme reset to Frostline Glass, the FURUES default.".into();
             }
             Some(Action::SkipIntro) => {
                 self.anim.intro_done = true;

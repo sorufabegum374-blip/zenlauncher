@@ -769,6 +769,8 @@ impl ApplicationHandler for Launcher {
                 .is_some_and(|m| m.loading)
             || self.anim.is_active()
             || self.live_wall.is_animating(self.catalog.config.live_wall)
+            || self.catalog.config.video_wallpaper
+                == crate::ha_launcher::video_wallpaper::VideoWallpaper::Purple
             || (self.catalog.page == Page::Skins && self.wardrobe.is_animating())
             || self
                 .feedback

@@ -299,6 +299,8 @@ struct Cache {
     generation: u64,
     pending: Vec<crate::font::Patch>,
     glyph_scratch: Vec<(f32, f32, Rect)>,
+    /// The video frame's stable atlas slot and last uploaded decoder sequence.
+    video_images: HashMap<String, (Rect, u64)>,
     /// The atlas the entries were uploaded to (a new atlas starts over).
     atlas: usize,
 }
@@ -323,6 +325,7 @@ fn with_cache<R>(atlas: &HudAtlas, f: impl FnOnce(&mut Cache) -> R) -> R {
             generation: crate::ui_theme::ui_generation(atlas),
             pending: Vec::with_capacity(64),
             glyph_scratch: Vec::with_capacity(128),
+            video_images: HashMap::with_capacity(2),
             atlas: id,
         });
         let generation = crate::ui_theme::ui_generation(atlas);
@@ -330,6 +333,7 @@ fn with_cache<R>(atlas: &HudAtlas, f: impl FnOnce(&mut Cache) -> R) -> R {
             cache.atlas = id;
             cache.entries.clear();
             cache.images.clear();
+            cache.video_images.clear();
             cache.generation = generation;
             cache.pending.clear();
         }
@@ -880,6 +884,44 @@ impl Cache {
         self.images.insert(key.to_owned(), rect);
         Some(rect)
     }
+
+    /// Keep one decoder-backed image in the shared HUD atlas, updating its pixels only when the
+    /// MediaCodec frame sequence advances. This avoids allocating an atlas slot per frame.
+    fn video_image(
+        &mut self,
+        atlas: &HudAtlas,
+        key: &str,
+        w: u32,
+        h: u32,
+        sequence: u64,
+        rgba: &[u8],
+    ) -> Option<Rect> {
+        let expected = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+        if w == 0 || h == 0 || rgba.len() != expected {
+            return None;
+        }
+        if let Some((rect, uploaded)) = self.video_images.get(key).copied() {
+            if (rect.w, rect.h) != (w, h) {
+                return None;
+            }
+            if uploaded != sequence {
+                let x = (rect.u0 * atlas.width as f32).round() as u32;
+                let y = (rect.v0 * atlas.height as f32).round() as u32;
+                self.pending.push(crate::font::Patch {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                    rgba: rgba.to_vec(),
+                });
+                self.video_images.insert(key.to_owned(), (rect, sequence));
+            }
+            return Some(rect);
+        }
+        let rect = self.upload_rgba(atlas, w, h, rgba.to_vec())?;
+        self.video_images.insert(key.to_owned(), (rect, sequence));
+        Some(rect)
+    }
 }
 
 /// One frame of design-system drawing, in dp: the
@@ -898,6 +940,25 @@ pub struct Ui<'a> {
     scale: f32,
     clip: Option<[f32; 4]>,
 }
+
+/// UV bounds that fill the destination while keeping the source aspect ratio (center crop).
+fn cover_uv(source_w: u32, source_h: u32, dest_w: f32, dest_h: f32) -> [f32; 4] {
+    if source_w == 0 || source_h == 0 || dest_w <= 0.0 || dest_h <= 0.0 {
+        return [0.0, 0.0, 1.0, 1.0];
+    }
+    let source_aspect = source_w as f32 / source_h as f32;
+    let dest_aspect = dest_w / dest_h;
+    if source_aspect > dest_aspect {
+        let width = (dest_aspect / source_aspect).clamp(0.0, 1.0);
+        let inset = (1.0 - width) * 0.5;
+        [inset, 0.0, 1.0 - inset, 1.0]
+    } else {
+        let height = (source_aspect / dest_aspect).clamp(0.0, 1.0);
+        let inset = (1.0 - height) * 0.5;
+        [0.0, inset, 1.0, 1.0 - inset]
+    }
+}
+
 impl<'a> Ui<'a> {
     /// `cursor` is in GUI pixels, like every screen's input.
     pub fn new(atlas: &'a HudAtlas, batch: &'a mut HudBatch, cursor: (f32, f32)) -> Self {
@@ -1309,11 +1370,11 @@ impl<'a> Ui<'a> {
         }
         self.bevel(x, y, w, h, cut, tint);
         // Sheen over the top third: the light that would pass through the glass.
-        let sheen = color::with_alpha(0xffffff, 0.055 * strength);
+        let sheen = color::with_alpha(color::hex(0xFFFFFF, 255), 0.055 * strength);
         self.bevel(x + 1.0, y + 1.0, w - 2.0, (h * 0.34).max(3.0), (cut * 0.9).max(0.0), sheen);
         // Rim: bright at the top and the left, dim at the bottom-right.
-        let hi = color::with_alpha(0xffffff, 0.22 * strength);
-        let lo = color::with_alpha(0xffffff, 0.07 * strength);
+        let hi = color::with_alpha(color::hex(0xFFFFFF, 255), 0.22 * strength);
+        let lo = color::with_alpha(color::hex(0xFFFFFF, 255), 0.07 * strength);
         self.bevel_border(x, y, w, h, cut, hi);
         self.bevel_border(x, y + h - 1.0, w, 1.0, 0.0, lo);
         // The two cut corners catch a little light of their own.
@@ -1323,13 +1384,122 @@ impl<'a> Ui<'a> {
         let cut_px = (cut * self.density).max(3.0);
         self.triangle(
             [[x0 + cut_px, y0 + 1.0], [x0 + 1.0 + cut_px * 0.55, y0 + 1.0], [x0 + 1.0, y0 + 1.0 + cut_px * 0.55]],
-            color::with_alpha(0xffffff, 0.30 * strength),
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.30 * strength),
         );
         let y1 = self.px_y(y + h);
         self.triangle(
             [[x1 - cut_px, y1 - 1.0], [x1 - 1.0 - cut_px * 0.55, y1 - 1.0], [x1 - 1.0, y1 - 1.0 - cut_px * 0.55]],
-            color::with_alpha(0xffffff, 0.12 * strength),
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.12 * strength),
         );
+    }
+
+    /// Rounded, low-cost frosted panel used by the Frostline launcher skin. It layers a tinted
+    /// body, a soft upper sheen, a cool hairline and one outline; it does not blur or copy the
+    /// backdrop, so it remains suitable for phone GPUs.
+    pub fn frosted_glass(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        tint: u32,
+        accent: u32,
+        strength: f32,
+    ) {
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let radius = radius.clamp(0.0, (w.min(h) * 0.5).max(0.0));
+        let strength = strength.clamp(0.0, 1.0);
+        self.rounded(x, y, w, h, radius, tint);
+        if strength <= 0.01 {
+            return;
+        }
+
+        let inset = (radius * 0.55).clamp(4.0, 18.0).min(w * 0.25);
+        let sheen_h = (h * 0.34).max(1.0).min(h);
+        self.rounded(
+            x + 1.0,
+            y + 1.0,
+            (w - 2.0).max(0.0),
+            (sheen_h - 1.0).max(1.0),
+            (radius - 1.0).max(0.0),
+            color::with_alpha(color::hex(0xFFFFFF, 255), 0.045 * strength),
+        );
+        self.stroke_rounded(
+            x,
+            y,
+            w,
+            h,
+            radius,
+            1.0,
+            color::with_alpha(color::hex(0xDDF8FF, 255), 0.19 * strength),
+        );
+        if w > inset * 2.0 {
+            self.rounded(
+                x + inset,
+                y + 1.0,
+                w - inset * 2.0,
+                1.2,
+                0.6,
+                color::with_alpha(accent, 0.34 * strength),
+            );
+            self.rounded(
+                x + inset,
+                y + h - 1.2,
+                w - inset * 2.0,
+                0.8,
+                0.4,
+                color::with_alpha(color::hex(0x04111A, 255), 0.20 * strength),
+            );
+        }
+    }
+
+    /// Fill an action surface with a top-to-bottom two-stop gradient, clipped to a rounded shape.
+    /// Thin bands keep the launcher treatment lightweight without needing a separate shader pass.
+    pub fn rounded_gradient(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        top: u32,
+        bottom: u32,
+    ) {
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let radius = radius.clamp(0.0, (w.min(h) * 0.5).max(0.0));
+        self.rounded(x, y, w, h, radius, lerp_color(top, bottom, 0.5));
+
+        let bands = ((h * self.density / 3.0).ceil() as usize).clamp(8, 16);
+        let band_h = h / bands as f32;
+        let inset_at = |local_y: f32| {
+            let local_y = local_y.clamp(0.0, h);
+            let edge_distance = if local_y < radius {
+                local_y
+            } else if local_y > h - radius {
+                h - local_y
+            } else {
+                return 0.0;
+            };
+            let dy = radius - edge_distance;
+            radius - (radius * radius - dy * dy).max(0.0).sqrt()
+        };
+
+        for i in 0..bands {
+            let y0 = y + i as f32 * band_h;
+            let y1 = if i + 1 == bands {
+                y + h
+            } else {
+                y + (i + 1) as f32 * band_h
+            };
+            let inset = inset_at(y0).max(inset_at(y1));
+            let band_color = lerp_color(top, bottom, (i as f32 + 0.5) / bands as f32);
+            self.fill(x + inset, y0, (w - inset * 2.0).max(0.0), y1 - y0, band_color);
+        }
     }
 
     /// A 1px rounded border.
@@ -1521,6 +1691,83 @@ impl<'a> Ui<'a> {
         dh: f32,
     ) -> bool {
         self.image_shaped(key, w, h, rgba, x, y, dw, dh, false)
+    }
+
+    /// Draw cached full-screen art with a center crop instead of stretching it to the viewport.
+    pub fn image_cover(
+        &mut self,
+        key: &str,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+    ) -> bool {
+        let atlas = self.atlas;
+        let Some(rect) = with_cache(atlas, |cache| cache.image(atlas, key, w, h, rgba, false))
+        else {
+            return false;
+        };
+        self.emit_image_cover(rect, w, h, x, y, dw, dh);
+        true
+    }
+
+    /// Draw the latest MediaCodec frame, replacing the pixels in one persistent atlas slot.
+    /// `sequence` changes once per presented video frame; repeated launcher redraws reuse the
+    /// already-uploaded texels instead of sending the same large patch to the GPU again.
+    pub fn video_image_cover(
+        &mut self,
+        key: &str,
+        w: u32,
+        h: u32,
+        sequence: u64,
+        rgba: &[u8],
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+    ) -> bool {
+        let atlas = self.atlas;
+        let Some(rect) = with_cache(atlas, |cache| {
+            cache.video_image(atlas, key, w, h, sequence, rgba)
+        }) else {
+            return false;
+        };
+        self.emit_image_cover(rect, w, h, x, y, dw, dh);
+        true
+    }
+
+    fn emit_image_cover(
+        &mut self,
+        rect: Rect,
+        source_w: u32,
+        source_h: u32,
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+    ) {
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + dw),
+            self.px_y(y + dh),
+        );
+        let [crop_u0, crop_v0, crop_u1, crop_v1] = cover_uv(source_w, source_h, dw, dh);
+        let (uw, vh) = (rect.u1 - rect.u0, rect.v1 - rect.v0);
+        self.emit_clipped_uv(
+            x0,
+            y0,
+            x1,
+            y1,
+            rect.u0 + uw * crop_u0,
+            rect.v0 + vh * crop_v0,
+            rect.u0 + uw * crop_u1,
+            rect.v0 + vh * crop_v1,
+            u32::MAX,
+        );
     }
 
     fn image_shaped(
@@ -2320,6 +2567,67 @@ impl<'a> Ui<'a> {
             );
         }
     }
+
+    /// A text-only Java Edition opening card, with no Mojang logo asset or affiliation claim.
+    pub fn draw_mojang_java_intro(&mut self, elapsed: f32) {
+        // Keep the existing launcher-intro envelope: the same 1.02s hold and 0.34s dissolve.
+        let dissolve = if elapsed > 1.02 {
+            1.0 - motion::ease_out_cubic(((elapsed - 1.02) / 0.34).clamp(0.0, 1.0))
+        } else {
+            1.0
+        };
+        if dissolve <= 0.01 {
+            return;
+        }
+        let (w, h) = (self.w, self.h);
+        let cx = w * 0.5;
+        let reveal = motion::ease_out_cubic((elapsed / 0.32).clamp(0.0, 1.0)) * dissolve;
+        let red = color::hex(0xe3413a, 255);
+        self.fill(
+            0.0,
+            0.0,
+            w,
+            h,
+            color::with_alpha(color::hex(0x000000, 255), dissolve),
+        );
+
+        let title_size = (w * 0.11).clamp(34.0, 70.0);
+        let title_y = h * 0.40 + (1.0 - reveal) * 8.0;
+        self.text_centered(
+            Face::SemiBold,
+            title_size,
+            cx,
+            title_y,
+            color::with_alpha(red, reveal),
+            "MOJANG",
+        );
+        self.text_centered(
+            Face::Medium,
+            12.0,
+            cx,
+            title_y + title_size * 1.20,
+            color::with_alpha(color::hex(0xf4f1ef, 255), reveal * 0.9),
+            "STUDIOS  ·  JAVA EDITION",
+        );
+
+        let notice_color = color::with_alpha(color::hex(0x9ba1a6, 255), reveal * 0.82);
+        self.text_centered(
+            Face::Mono,
+            8.0,
+            cx,
+            h - 52.0,
+            notice_color,
+            "NOT AN OFFICIAL MINECRAFT PRODUCT.",
+        );
+        self.text_centered(
+            Face::Mono,
+            8.0,
+            cx,
+            h - 39.0,
+            notice_color,
+            "NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
+        );
+    }
 }
 
 // ---- the boot screen ----
@@ -2506,6 +2814,7 @@ fn wrapping_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec
 #[serde(rename_all = "kebab-case")]
 pub enum ThemePreset {
     #[default]
+    GlacialGlass,
     ObsidianViolet,
     CyberCyan,
     EmeraldForest,
@@ -2517,7 +2826,8 @@ pub enum ThemePreset {
 }
 
 impl ThemePreset {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
+        Self::GlacialGlass,
         Self::ObsidianViolet,
         Self::CyberCyan,
         Self::EmeraldForest,
@@ -2530,6 +2840,7 @@ impl ThemePreset {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::GlacialGlass => "Frostline Glass",
             Self::ObsidianViolet => "Obsidian Violet",
             Self::CyberCyan => "Cyber Cyan",
             Self::EmeraldForest => "Emerald Forest",
@@ -2543,6 +2854,7 @@ impl ThemePreset {
 
     pub fn subtitle(self) -> &'static str {
         match self {
+            Self::GlacialGlass => "Frosted ice-cyan glass on deep navy",
             Self::ObsidianViolet => "Signature Sunrise dark violet",
             Self::CyberCyan => "Deep slate with electric cyan",
             Self::EmeraldForest => "Woodland moss with emerald mint",
@@ -2557,6 +2869,9 @@ impl ThemePreset {
     /// Returns `(bg_rgb, surface_rgb, accent_rgb, grad_start_rgb, grad_mid_rgb, grad_end_rgb, is_light)`
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
+            Self::GlacialGlass => (
+                0x081622, 0x153348, 0x77DDF2, 0x102C40, 0x0B2032, 0x06111B, false,
+            ),
             Self::ObsidianViolet => (
                 0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
             ),
@@ -2688,6 +3003,10 @@ pub const THEME_BG_SWATCHES_LIGHT: [(u32, &str, &str); 6] = [
     (0xF4F5F7, "#F4F5F7", "Pure Alabaster"),
 ];
 
+fn legacy_glass_strength() -> f32 {
+    0.8
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct LauncherThemeConfig {
@@ -2704,25 +3023,27 @@ pub struct LauncherThemeConfig {
     pub gradient_mid_pos: f32,
     pub use_three_stops: bool,
     /// 0..1: how much glass the plates carry (see `ResolvedTheme::glass_strength`).
+    /// Missing values in saved configs retain the pre-Frostline setting.
+    #[serde(default = "legacy_glass_strength")]
     pub glass_strength: f32,
 }
 
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            // Zenox Launcher's own defaults: the icon's violet on the near-black its plate is.
-            preset: ThemePreset::Custom,
+            // FURUES' original Frostline Glass look: deep navy, ice cyan and a low-cost frosted surface.
+            preset: ThemePreset::GlacialGlass,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Solid,
-            glass_strength: 0.8,
-            custom_bg_hex: "#07030C".into(),
-            custom_surface_hex: "#150A22".into(),
-            custom_accent_hex: "#9320F8".into(),
+            background_mode: BackgroundMode::Gradient,
+            glass_strength: 0.92,
+            custom_bg_hex: "#081622".into(),
+            custom_surface_hex: "#153348".into(),
+            custom_accent_hex: "#77DDF2".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#150A26".into(),
-            gradient_mid_hex: "#0B0514".into(),
-            gradient_end_hex: "#04020A".into(),
-            gradient_mid_pos: 0.50,
+            gradient_start_hex: "#102C40".into(),
+            gradient_mid_hex: "#0B2032".into(),
+            gradient_end_hex: "#06111B".into(),
+            gradient_mid_pos: 0.48,
             use_three_stops: true,
         }
     }
@@ -2840,22 +3161,22 @@ impl LauncherThemeConfig {
         }
         self.glass_strength = self.glass_strength.clamp(0.0, 1.0);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#13111C".into();
+            self.custom_bg_hex = "#081622".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
-            self.custom_surface_hex = "#1D192B".into();
+            self.custom_surface_hex = "#153348".into();
         }
         if parse_hex_color(&self.custom_accent_hex).is_none() {
-            self.custom_accent_hex = "#9A7BFF".into();
+            self.custom_accent_hex = "#77DDF2".into();
         }
         if parse_hex_color(&self.gradient_start_hex).is_none() {
-            self.gradient_start_hex = "#1A1333".into();
+            self.gradient_start_hex = "#102C40".into();
         }
         if parse_hex_color(&self.gradient_mid_hex).is_none() {
-            self.gradient_mid_hex = "#131A2E".into();
+            self.gradient_mid_hex = "#0B2032".into();
         }
         if parse_hex_color(&self.gradient_end_hex).is_none() {
-            self.gradient_end_hex = "#0D0B14".into();
+            self.gradient_end_hex = "#06111B".into();
         }
     }
 
@@ -2874,12 +3195,38 @@ impl LauncherThemeConfig {
             self.gradient_start_hex = format_hex_color(gs);
             self.gradient_mid_hex = format_hex_color(gm);
             self.gradient_end_hex = format_hex_color(ge);
+            if preset == ThemePreset::GlacialGlass {
+                self.background_mode = BackgroundMode::Gradient;
+                self.gradient_direction = GradientDirection::DiagonalDown;
+                self.gradient_mid_pos = 0.48;
+                self.use_three_stops = true;
+                self.glass_strength = 0.92;
+            }
         }
+    }
+
+    /// Whether this config is exactly the pre-Frostline built-in FURUES default. Theme migration
+    /// uses this to update old installs without replacing a player's own palette.
+    pub fn is_legacy_furues_default(&self) -> bool {
+        self.preset == ThemePreset::Custom
+            && self.appearance == ThemeAppearance::Dark
+            && self.background_mode == BackgroundMode::Solid
+            && self.custom_bg_hex.eq_ignore_ascii_case("#07030C")
+            && self.custom_surface_hex.eq_ignore_ascii_case("#150A22")
+            && self.custom_accent_hex.eq_ignore_ascii_case("#9320F8")
+            && self.gradient_direction == GradientDirection::DiagonalDown
+            && self.gradient_start_hex.eq_ignore_ascii_case("#150A26")
+            && self.gradient_mid_hex.eq_ignore_ascii_case("#0B0514")
+            && self.gradient_end_hex.eq_ignore_ascii_case("#04020A")
+            && (self.gradient_mid_pos - 0.50).abs() < f32::EPSILON
+            && self.use_three_stops
+            && (self.glass_strength - 0.8).abs() < f32::EPSILON
     }
 
     pub fn resolve(&self) -> ResolvedTheme {
         let (def_bg, def_surf, def_acc, def_gs, def_gm, def_ge, preset_light) =
             self.preset.palette_rgb();
+        let is_glacial = self.preset == ThemePreset::GlacialGlass;
         let is_light = if self.preset == ThemePreset::DaylightFrost {
             true
         } else {
@@ -2972,11 +3319,15 @@ impl LauncherThemeConfig {
         };
         let border_rgb = if is_light {
             blend_rgb(bg_rgb, 0x1D192B, 0.16)
+        } else if is_glacial {
+            blend_rgb(surf_rgb, 0xB8EEFF, 0.22)
         } else {
             blend_rgb(surf_rgb, 0xFFFFFF, 0.11)
         };
         let border_strong_rgb = if is_light {
             blend_rgb(bg_rgb, 0x1D192B, 0.34)
+        } else if is_glacial {
+            blend_rgb(surf_rgb, 0xD1F7FF, 0.42)
         } else {
             blend_rgb(surf_rgb, 0xFFFFFF, 0.28)
         };
@@ -2985,8 +3336,29 @@ impl LauncherThemeConfig {
         } else {
             0xFFFFFF
         };
-        let text_primary_rgb = if is_light { 0x1A1626 } else { 0xF5F2FC };
-        let text_muted_rgb = if is_light { 0x5E5675 } else { 0xA39BBF };
+        let text_primary_rgb = if is_light {
+            0x1A1626
+        } else if is_glacial {
+            0xF0FBFF
+        } else {
+            0xF5F2FC
+        };
+        let text_muted_rgb = if is_light {
+            0x5E5675
+        } else if is_glacial {
+            0xA9C4D1
+        } else {
+            0xA39BBF
+        };
+
+        // Frostline's panels let a little of the backdrop through; other presets keep their
+        // stronger opaque surfaces for existing custom/light theme contrast.
+        let (sidebar_alpha, header_alpha, surface_alpha, dim_alpha, bright_alpha, selected_alpha) =
+            if is_glacial {
+                (216, 224, 226, 218, 230, 238)
+            } else {
+                (246, 246, 245, 248, 250, 252)
+            };
 
         // Solid fallback even if gradient mode is active
         let solid_fallback_rgb = if self.background_mode == BackgroundMode::Gradient {
@@ -3005,12 +3377,12 @@ impl LauncherThemeConfig {
             gradient_start: color::hex(gs_adj, 255),
             gradient_mid: color::hex(gm_adj, 255),
             gradient_end: color::hex(ge_adj, 255),
-            sidebar_bg: color::hex(sidebar_rgb, 246),
-            header_bg: color::hex(header_rgb, 246),
-            surface: color::hex(surf_rgb, 245),
-            surface_dim: color::hex(surf_dim_rgb, 248),
-            surface_bright: color::hex(surf_bright_rgb, 250),
-            surface_selected: color::hex(surf_sel_rgb, 252),
+            sidebar_bg: color::hex(sidebar_rgb, sidebar_alpha),
+            header_bg: color::hex(header_rgb, header_alpha),
+            surface: color::hex(surf_rgb, surface_alpha),
+            surface_dim: color::hex(surf_dim_rgb, dim_alpha),
+            surface_bright: color::hex(surf_bright_rgb, bright_alpha),
+            surface_selected: color::hex(surf_sel_rgb, selected_alpha),
             border: color::hex(border_rgb, 255),
             border_strong: color::hex(border_strong_rgb, 255),
             accent: color::hex(accent_rgb, 255),
@@ -3135,6 +3507,77 @@ mod tests {
     }
 
     #[test]
+    fn video_frames_reuse_one_atlas_slot_and_skip_repeated_sequences() {
+        reset_atlas();
+        let atlas = HudAtlas::boot();
+        let draw = |sequence, pixels: &[u8]| {
+            let mut batch = HudBatch::new(
+                [160, 90],
+                crate::hud::GuiScale {
+                    requested: 0,
+                    unicode: false,
+                },
+            );
+            let mut ui = Ui::new(&atlas, &mut batch, (0.0, 0.0));
+            assert!(ui.video_image_cover(
+                "furues.video-test",
+                4,
+                2,
+                sequence,
+                pixels,
+                0.0,
+                0.0,
+                160.0,
+                90.0,
+            ));
+            ui.finish();
+            batch.patches
+        };
+        let first = draw(1, &[11; 4 * 2 * 4]);
+        assert_eq!(first.len(), 1, "the first frame reserves and uploads one slot");
+        assert_eq!((first[0].width, first[0].height), (4, 2));
+        let same = draw(1, &[99; 4 * 2 * 4]);
+        assert!(same.is_empty(), "an unchanged decoder sequence sends no patch");
+        let next = draw(2, &[22; 4 * 2 * 4]);
+        assert_eq!(next.len(), 1, "a new frame patches the existing slot");
+        assert_eq!((next[0].x, next[0].y), (first[0].x, first[0].y));
+        assert_eq!(next[0].rgba, vec![22; 4 * 2 * 4]);
+        let crop = cover_uv(16, 9, 1.0, 1.0);
+        assert!((crop[0] - 0.21875).abs() < 0.0001);
+        assert!((crop[2] - 0.78125).abs() < 0.0001);
+        reset_atlas();
+    }
+
+    #[test]
+    fn rounded_gradient_actions_render_multiple_color_bands() {
+        reset_atlas();
+        let atlas = HudAtlas::boot();
+        let mut batch = HudBatch::new(
+            [160, 90],
+            crate::hud::GuiScale {
+                requested: 0,
+                unicode: false,
+            },
+        );
+        let mut ui = Ui::new(&atlas, &mut batch, (0.0, 0.0));
+        ui.rounded_gradient(
+            8.0,
+            8.0,
+            120.0,
+            42.0,
+            18.0,
+            color::hex(0x77DDF2, 255),
+            color::hex(0x69C3D6, 255),
+        );
+        ui.finish();
+        let mut colors: Vec<_> = batch.vertices.iter().map(|vertex| vertex.color).collect();
+        colors.sort_unstable();
+        colors.dedup();
+        assert!(colors.len() >= 8, "the action should render several gradient bands");
+        reset_atlas();
+    }
+
+    #[test]
     fn atlas_reload_regenerates_text_and_corners_at_the_same_address() {
         let atlas = HudAtlas::build(&crate::resource_source::ResourceSource::directory(
             Path::new("/nonexistent/sunrise-test-assets").to_path_buf(),
@@ -3162,6 +3605,28 @@ mod tests {
             assert_eq!((a.x, a.y, a.width, a.height), (b.x, b.y, b.width, b.height));
             assert_eq!(a.rgba, b.rgba);
         }
+        reset_atlas();
+    }
+
+    #[test]
+    fn the_mojang_java_intro_uses_original_red_text() {
+        reset_atlas();
+        let atlas = HudAtlas::boot();
+        let mut batch = HudBatch::new(
+            [1280, 720],
+            crate::hud::GuiScale {
+                requested: 0,
+                unicode: false,
+            },
+        );
+        let mut ui = Ui::new(&atlas, &mut batch, (0.0, 0.0));
+        ui.draw_mojang_java_intro(0.6);
+        ui.finish();
+        assert!(batch.vertices.iter().any(|v| v.color == 0xFFE3_413A));
+        assert!(
+            !batch.patches.is_empty(),
+            "the opening card queues its text glyphs"
+        );
         reset_atlas();
     }
 
@@ -3297,7 +3762,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#07030C");
+        assert_eq!(cfg.custom_bg_hex, "#081622");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);
@@ -3310,5 +3775,43 @@ mod tests {
         let grad = cfg.resolve();
         assert!(grad.is_gradient);
         assert_ne!(grad.bg_solid >> 24, 0, "solid fallback is always opaque");
+    }
+
+    #[test]
+    fn frostline_glass_is_the_default_and_only_untouched_legacy_defaults_migrate() {
+        let fresh = LauncherThemeConfig::default();
+        assert_eq!(ThemePreset::default(), ThemePreset::GlacialGlass);
+        assert_eq!(fresh.preset, ThemePreset::GlacialGlass);
+        assert_eq!(fresh.background_mode, BackgroundMode::Gradient);
+        assert_eq!(ThemePreset::ALL[0], ThemePreset::GlacialGlass);
+        assert_eq!(ThemePreset::ALL.len(), 9);
+        let resolved = fresh.resolve();
+        assert!(!resolved.is_light);
+        assert!(resolved.is_gradient);
+        assert_eq!(resolved.glass_strength, 0.92);
+        assert_eq!(resolved.surface >> 24, 226);
+        assert_eq!(resolved.sidebar_bg >> 24, 216);
+
+        let mut legacy = LauncherThemeConfig::default();
+        legacy.preset = ThemePreset::Custom;
+        legacy.appearance = ThemeAppearance::Dark;
+        legacy.background_mode = BackgroundMode::Solid;
+        legacy.custom_bg_hex = "#07030C".into();
+        legacy.custom_surface_hex = "#150A22".into();
+        legacy.custom_accent_hex = "#9320F8".into();
+        legacy.gradient_direction = GradientDirection::DiagonalDown;
+        legacy.gradient_start_hex = "#150A26".into();
+        legacy.gradient_mid_hex = "#0B0514".into();
+        legacy.gradient_end_hex = "#04020A".into();
+        legacy.gradient_mid_pos = 0.50;
+        legacy.use_three_stops = true;
+        legacy.glass_strength = 0.8;
+        assert!(legacy.is_legacy_furues_default());
+
+        legacy.custom_accent_hex = "#123456".into();
+        assert!(
+            !legacy.is_legacy_furues_default(),
+            "player-customized colors must not be replaced during migration"
+        );
     }
 }

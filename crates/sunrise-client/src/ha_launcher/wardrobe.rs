@@ -1185,13 +1185,18 @@ impl Wardrobe {
                 } else {
                     theme.surface
                 };
-                // The preset tiles wear the same material as the launcher's plates.
+                // The preset tiles wear the same Frostline material as the launcher's cards.
                 let glass = crate::ha_launcher::client::ui_theme::active_theme().glass_strength;
-                if glass > 0.01 {
-                    ui.glass(x, y, tile_w, tile_h, 9.0, tile_fill, glass);
-                } else {
-                    ui.rounded(x, y, tile_w, tile_h, 9.0, tile_fill);
-                }
+                ui.frosted_glass(
+                    x,
+                    y,
+                    tile_w,
+                    tile_h,
+                    9.0,
+                    tile_fill,
+                    theme.accent,
+                    glass,
+                );
                 ui.stroke_rounded(
                     x,
                     y,

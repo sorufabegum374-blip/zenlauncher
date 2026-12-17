@@ -109,22 +109,29 @@ jobs:
           path: target/android/zenlauncher-0.9.2-arm64-v8a.apk
           retention-days: 90
 
+      - name: Check out the verified ARMv7 transfer
+        uses: actions/checkout@v4
+        with:
+          ref: 1711e02a3a0ebc962140611fb59040349f74f3e6
+          path: armv7-transfer
+
       - name: Verify both complete APKs and publish the Dev pre-release
         if: github.ref == 'refs/heads/arena/ff7bce9f-zenlauncher'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: dd29678c41fbcbe99961c082372b5dafaf9f91b0
           ARMV7_TRANSFER: 1711e02a3a0ebc962140611fb59040349f74f3e6
+        shell: bash
         run: |
+          trap 'echo "::error::Release command failed at line $LINENO: $BASH_COMMAND"' ERR
           test "$(git rev-parse HEAD)" = "$SOURCE"
-          git fetch --no-tags --depth=2 origin "$ARMV7_TRANSFER"
-          git cat-file commit "$ARMV7_TRANSFER" | grep -Fx "parent $SOURCE"
+          git -C armv7-transfer cat-file commit "$ARMV7_TRANSFER" | grep -Fx "parent $SOURCE"
           out="$RUNNER_TEMP/dev-release"
           mkdir -p "$out"
           armv7=zenlauncher-0.9.2-armeabi-v7a.apk
           arm64=zenlauncher-0.9.2-arm64-v8a.apk
           for part in 00 01 02; do
-            git show "$ARMV7_TRANSFER:artifacts/$armv7.part$part"
+            cat "armv7-transfer/artifacts/$armv7.part$part"
           done > "$out/$armv7"
           cp "target/android/$arm64" "$out/$arm64"
           cd "$out"

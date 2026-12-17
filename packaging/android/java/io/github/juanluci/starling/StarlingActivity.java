@@ -51,6 +51,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import java.io.File;
 import java.net.InetAddress;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -279,15 +280,32 @@ public class StarlingActivity extends NativeActivity {
         runOnUiThread(() -> displayPreferences.set(cutout, orientations, rotation, width, height));
     }
 
+    /** The launcher selects an embedded full-MP4 wallpaper without copying it to shared storage. */
+    public void setVideoWallpaper(String preset) {
+        VideoWallpaper.select(this, preset);
+    }
+
+    /** Monotonic ID of the latest RGB frame made available to the native HUD renderer. */
+    public long videoWallpaperFrameSequence() {
+        return VideoWallpaper.frameSequence();
+    }
+
+    /** Copy the latest small RGBA frame to an Activity-owned direct buffer for JNI. */
+    public ByteBuffer copyVideoWallpaperFrame() {
+        return VideoWallpaper.copyFrame();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        VideoWallpaper.resume(this);
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
 
     @Override
     protected void onPause() {
+        VideoWallpaper.pause();
         displayPreferences.listen(false);
         super.onPause();
     }
@@ -492,6 +510,8 @@ public class StarlingActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        // Release a wallpaper decoder before ending the game process.
+        VideoWallpaper.stop();
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();

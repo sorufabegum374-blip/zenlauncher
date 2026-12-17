@@ -23,6 +23,7 @@ SUNRISE_ANDROID_KEYSTORE it signs with a debug key kept in target/android.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -86,6 +87,12 @@ PREPARE_KIT = (
     "crates/sunrise-prepare/src/exporters.rs",
     "mods/sunrise/src/test/java",
 )
+# The authorized full-screen background01 clips from the Drive-supplied Cryogenic theme bundles.
+# Pinned hashes keep the public redistribution assets byte-for-byte tied to the reviewed bundles.
+WALLPAPER_ASSETS = {
+    "yellow-background.mp4": "462af2b60f8b787a1337160bb13329b802e35c1549e998b02d5bb0312f5dbedb",
+    "purple-background.mp4": "945c40d787e86c49ae2587dbae31a7adb4d8c19e25368d22628614e2467b850a",
+}
 
 
 def sdk_dir():
@@ -309,11 +316,10 @@ def zip_folder(folder, archive):
 
 
 def assets(out, abi=None):
-    """The APK's assets/: prepare-kit.zip (PREPARE_KIT, with the paths sunrise-prepare reads),
-    lowbudget.zip, the skin the setup draws the menus with (packaging/lowbudget/pack, made by its
-    make.py), and StarlingVisuals.zip, the shader pack the app puts in shaderpacks/ (also left in
-    `out` for the release page). The same for every ABI: `abi` is kept for the callers, from when
-    the wasm mods' std went in too (Starling runs no wasm mods since 2026-11-20)."""
+    """The APK's assets/: the prepare kit, setup skin, StarlingVisuals.zip, and the pinned
+    uncompressed Cryogenic background MP4s (required by MediaExtractor.openFd). The same for every
+    ABI: `abi` is kept for the callers, from when the wasm mods' std went in too (Starling runs no
+    wasm mods since 2026-11-20)."""
     run(sys.executable, ROOT / "tools/build_android_exporters.py")
     folder = out / "assets"
     shutil.rmtree(folder, ignore_errors=True)
@@ -322,6 +328,21 @@ def assets(out, abi=None):
     fonts.mkdir()
     for name in ("Geist-Regular.ttf", "Geist-SemiBold.ttf"):
         shutil.copyfile(ROOT / "crates/sunrise-theme/fonts" / name, fonts / name)
+    wallpaper_assets = folder / "wallpapers"
+    wallpaper_assets.mkdir()
+    for name, expected_sha256 in WALLPAPER_ASSETS.items():
+        source = HERE / "wallpapers" / name
+        if not source.is_file():
+            raise SystemExit(f"Missing bundled video wallpaper: {source}")
+        digest = hashlib.sha256()
+        with source.open("rb") as media:
+            for block in iter(lambda: media.read(1024 * 1024), b""):
+                digest.update(block)
+        actual_sha256 = digest.hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise SystemExit(f"Video wallpaper SHA-256 mismatch: {name}: {actual_sha256}")
+        shutil.copyfile(source, wallpaper_assets / name)
+    shutil.copyfile(HERE / "wallpapers" / "NOTICE.txt", wallpaper_assets / "NOTICE.txt")
     with zipfile.ZipFile(folder / "prepare-kit.zip", "w", zipfile.ZIP_DEFLATED) as kit:
         for entry in PREPARE_KIT:
             path = ROOT / entry
@@ -428,6 +449,8 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", version_name(variant),
         *debug,
+        # MediaExtractor uses AssetManager.openFd, which requires the MP4 entries be stored, not deflated.
+        "-0", "mp4",
         "-A", assets,
         *sorted(compiled.glob("*.flat")),
     )

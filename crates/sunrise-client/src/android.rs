@@ -165,6 +165,110 @@ pub fn with_activity<R>(
     result.ok()
 }
 
+/// A decoded Android wallpaper frame; the atlas cache reuses these pixels until the decoder's
+/// sequence changes (or the renderer reloads its atlas).
+#[derive(Clone)]
+pub struct VideoWallpaperFrame {
+    pub sequence: u64,
+    pub rgba: std::sync::Arc<[u8]>,
+}
+
+static VIDEO_WALLPAPER_SELECTION: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(u8::MAX);
+static VIDEO_WALLPAPER_FRAME: std::sync::Mutex<Option<VideoWallpaperFrame>> =
+    std::sync::Mutex::new(None);
+
+/// Start or stop the Activity's MediaCodec wallpaper player only when the saved choice changes.
+pub fn set_video_wallpaper(choice: crate::ha_launcher::video_wallpaper::VideoWallpaper) {
+    use std::sync::atomic::Ordering;
+    let state = match choice {
+        crate::ha_launcher::video_wallpaper::VideoWallpaper::None => 0,
+        crate::ha_launcher::video_wallpaper::VideoWallpaper::Yellow => 1,
+        crate::ha_launcher::video_wallpaper::VideoWallpaper::Purple => 2,
+    };
+    if VIDEO_WALLPAPER_SELECTION.load(Ordering::Relaxed) == state {
+        return;
+    }
+    let selected = choice.java_id();
+    if with_activity(|env, activity| {
+        let selected = jni::objects::JObject::from(env.new_string(selected)?);
+        env.call_method(
+            activity,
+            "setVideoWallpaper",
+            "(Ljava/lang/String;)V",
+            &[jni::objects::JValue::Object(&selected)],
+        )
+        .map(drop)
+    })
+    .is_some()
+    {
+        VIDEO_WALLPAPER_SELECTION.store(state, Ordering::Relaxed);
+        *VIDEO_WALLPAPER_FRAME
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
+}
+
+/// The most recently decoded frame, copied from Java's direct buffer only when its sequence has
+/// advanced. MediaCodec's output buffer itself stays on the Java decoder thread.
+pub fn video_wallpaper_frame() -> Option<VideoWallpaperFrame> {
+    use crate::ha_launcher::video_wallpaper::FRAME_BYTES;
+    use std::{mem::size_of, slice, sync::Arc};
+
+    with_activity(|env, activity| {
+        let sequence = env
+            .call_method(activity, "videoWallpaperFrameSequence", "()J", &[])?
+            .j()?;
+        if sequence <= 0 {
+            return Ok(None);
+        }
+        let mut cached = VIDEO_WALLPAPER_FRAME
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(frame) = cached.as_ref()
+            && frame.sequence == sequence as u64
+        {
+            return Ok(Some(frame.clone()));
+        }
+        let buffer = env
+            .call_method(
+                activity,
+                "copyVideoWallpaperFrame",
+                "()Ljava/nio/ByteBuffer;",
+                &[],
+            )?
+            .l()?;
+        if buffer.is_null() {
+            return Ok(None);
+        }
+        let capacity = env.get_direct_buffer_capacity(&buffer)?;
+        let expected = size_of::<u64>() + FRAME_BYTES;
+        if capacity != expected {
+            log::warn!("FURUES video wallpaper: unexpected direct-buffer size {capacity}");
+            return Ok(None);
+        }
+        let address = env.get_direct_buffer_address(&buffer)?;
+        if address.is_null() {
+            return Ok(None);
+        }
+        // SAFETY: `copyVideoWallpaperFrame` returns the Activity-owned direct buffer, whose
+        // capacity was just checked. Java does not mutate it on the decoder thread; it only writes
+        // it during this same synchronous method call from the game thread.
+        let bytes = unsafe { slice::from_raw_parts(address.cast_const(), capacity) };
+        let frame_sequence = u64::from_be_bytes(bytes[..size_of::<u64>()].try_into().unwrap());
+        if frame_sequence == 0 {
+            return Ok(None);
+        }
+        let frame = VideoWallpaperFrame {
+            sequence: frame_sequence,
+            rgba: Arc::from(&bytes[size_of::<u64>()..]),
+        };
+        *cached = Some(frame.clone());
+        Ok(Some(frame))
+    })
+    .flatten()
+}
+
 pub fn apply_display_settings(settings: &sunrise_client::settings::Settings) {
     use sunrise_client::android_display::DisplayOption as D;
     let (width, height, _) = D::ASPECTS[D::Aspect.value(settings) as usize];

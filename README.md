@@ -1,149 +1,138 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
   <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
-  <a href="https://github.com/sunrise-org/sunrise"><img src="https://img.shields.io/badge/built%20on-Sunrise-F0795A" alt="Built on Sunrise"></a>
-  <img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%20%2B%20Sunrise%20terms-3B2F7E" alt="PolyForm Shield licence with the Sunrise Additional Terms"></a>
-  <a href="https://discord.gg/7xcp8Y5nkv"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://github.com/sunrise-org/sunrise"><img src="https://img.shields.io/badge/built%20on-Sunrise-F0795A" alt="Sunrise-এর ওপর নির্মিত"></a>
+  <img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android প্ল্যাটফর্ম">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%20%2B%20Sunrise%20terms-3B2F7E" alt="PolyForm Shield লাইসেন্স ও Sunrise-এর অতিরিক্ত শর্ত"></a>
+  <a href="https://discord.gg/7xcp8Y5nkv"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord-এ যোগ দিন"></a>
 </p>
 
 <p align="center">
-  <a href="#download"><b>Download</b></a> ·
+  <a href="#download"><b>ডাউনলোড</b></a> ·
   <a href="https://discord.gg/7xcp8Y5nkv"><b>Discord</b></a> ·
-  <a href="#android-status"><b>Android status</b></a> ·
-  <a href="roadmap/starling.md"><b>Roadmap</b></a> ·
-  <a href="#mods"><b>Mods</b></a> ·
-  <a href="#build-from-source"><b>Build from source</b></a> ·
-  <a href="CONTRIBUTING.md"><b>Contributing</b></a> ·
+  <a href="#android-status"><b>Android-এর অবস্থা</b></a> ·
+  <a href="roadmap/starling.md"><b>রোডম্যাপ</b></a> ·
+  <a href="#mods"><b>মোড</b></a> ·
+  <a href="#build-from-source"><b>সোর্স থেকে বিল্ড</b></a> ·
+  <a href="CONTRIBUTING.md"><b>অবদান</b></a> ·
   <a href="https://github.com/sunrise-org/sunrise"><b>Sunrise</b></a>
 </p>
 
-# Starling
+# FURUES Launcher
 
-**Starling is a lightweight port of Minecraft: Java Edition 26.3 to Android.** Co-founded by [JuanLuci](https://github.com/JuanLuci), founder of Starling, and [Vasysik](https://github.com/Vasysik), founder of Horizon Android: the two apps are now one. It is built on [Sunrise](https://github.com/sunrise-org/sunrise), the Java game rewritten in Rust: it reads the same worlds, follows the same rules and generates the same terrain as Java Edition, and is checked against it by differential tests. You play it on the files from your own copy of Minecraft; it is free and unofficial, and its source is public. And it runs natively, with no Java virtual machine and no OpenGL translation in between, so it starts fast and plays smoothly on a phone.
+**FURUES Launcher (Zenox Launcher প্রকল্প)** হলো Starling-এর Android client এবং Sunrise Rust game engine-এর ওপর তৈরি একটি অনানুষ্ঠানিক Android launcher/client। এই fork-এ কাস্টমাইজ করা engine-টির নাম FURUES। এই প্রকল্পের নিজস্ব পরিবর্তন এবং upstream-এর অবদান আলাদা করে দেখানো হয়েছে [CREDITS.md](CREDITS.md), [LICENSE](LICENSE) ও [THIRD_PARTY_NOTICES.md)-এ। এই README একটি development checkout-এর বিবরণ—যাচাইকৃত stable release-এর নয়। Upstream desktop test বা CI build দেখে Samsung A10-এ performance কিংবা compatibility সম্পর্কে সিদ্ধান্ত নেবেন না।
 
-> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Starling contains no Minecraft code, assets or data: you need your own legally obtained copy of Minecraft: Java Edition 26.3.
+> এটি Minecraft-এর আনুষ্ঠানিক পণ্য নয়; Mojang বা Microsoft-এর অনুমোদিত বা সংশ্লিষ্টও নয়। FURUES Launcher-এ Minecraft-এর code, asset বা data নেই। Minecraft: Java Edition 26.3-এর আপনার নিজের আইনসম্মতভাবে পাওয়া কপি ব্যবহার করুন।
 
-## Download
+<a id="download"></a>
+## ডাউনলোড
 
-**Join us on [Discord](https://discord.gg/7xcp8Y5nkv)** for help, bug reports and news.
+**এই workflow থেকে কোনো stable FURUES release প্রকাশিত হয়নি।** Repository-তে থাকা [Build ZenLauncher APK workflow](.github/workflows/build-apk.yml) `zenlauncher-dev-apk-arm64-v8a` এবং `zenlauncher-dev-apk-armeabi-v7a` নামে development APK artifact আপলোড করে; এগুলো ৯০ দিন রাখা হয়। এগুলো CI artifact, stable release নয়। Workflow-তে release প্রকাশের job নেই এবং release keystore-ও সেট করা নেই। `build_apk.py` `apksigner verify` চালায়, কিন্তু `SUNRISE_ANDROID_KEYSTORE` না দিলে local debug key দিয়ে APK sign করে। এটিকে release signing মনে করবেন না।
 
-- **[Starling v0.9.0](https://github.com/starling-client/starling/releases/latest)**, the current release. Already have Starling? Tap **Update** inside the game. New here? Download `starling-0.9.0-arm64-v8a.apk` from [the releases page](https://github.com/starling-client/starling/releases) and open it on the phone (Android asks you to allow installing apps from your browser or file manager).
-- **Starling Preview**, the next Starling, on Sunrise: a test build, published on [the releases page](https://github.com/starling-client/starling/releases) as a pre-release (`starling-preview-arm64-v8a.apk`). It is an app of its own, installed beside the release, with its own `StarlingPreview` folder, worlds, mods and sign-in, and it installs over the earlier Previews.
+Build script-এ বর্তমানে version name `0.9.2` এবং version code `16` লেখা আছে; এর মানে `0.9.2` নামে stable release প্রকাশিত হয়েছে—এমন নয়। Script-এ চারটি ABI-র target আছে, কিন্তু এই workflow শুধু `arm64-v8a` ও `armeabi-v7a` build করে। Samsung A10-এ FPS, loading time বা crash rate সম্পর্কে এখানে কোনো ফল দাবি করা হচ্ছে না; device validation এখনো বাকি।
 
-**You need** Android 8 or newer, a compatible graphics driver, and about 2 GB free. See [Android architectures](docs/android-armv7.md) for ABI, GPU and preparation limits; 32-bit x86 imports prepared resources. Sign in with a Microsoft account that owns Minecraft: Java Edition, or play offline (most servers need the sign-in). No computer: on the first start Starling downloads the game's files from Mojang's servers and prepares them on the phone, once. Go fishing or change the settings while it works.
+অ্যাপটি Android 8 বা পরের সংস্করণে চলে (minimum SDK 26), এবং খেলোয়াড়ের নিজের আইনসম্মত Minecraft: Java Edition 26.3 কপির game file ব্যবহার করে। ABI, GPU ও প্রস্তুতির সীমাবদ্ধতার জন্য দেখুন [Android architectures](docs/android-armv7.md)। চাইলে [সোর্স থেকে build করুন](#build-from-source); install করার আগে CI artifact ও signing-এর পার্থক্যটি পড়ুন।
 
-Development happens in [starling-client/starling](https://github.com/starling-client/starling). Builds of every push are Starling Preview too, in [GitHub Actions](https://github.com/starling-client/starling/actions/workflows/android.yml) (the `starling-apk-<abi>` artifact of a run; GitHub asks you to sign in to download it). You can also [build it from source](#build-from-source).
+## ফিচারসমূহ
 
-## What works today
+নিচের তালিকায় Starling/Sunrise থেকে পাওয়া এবং source tree-তে থাকা ফিচারগুলো সংক্ষেপে বলা হয়েছে। এটি release acceptance report নয়, FURUES fork-এ device test হয়েছে—এমন দাবি নয়, Samsung A10-এ performance বা compatibility-র প্রমাণও নয়। যেসব বিষয়ে device validation দরকার, সেগুলো এই প্রকল্পের কাজের তালিকায় এখনো খোলা আছে।
 
-- **A launcher before the game:** profiles, each with its own worlds, mods and settings; a catalog of mods, resource packs and shader packs from Sunrise's registry and Modrinth; and your installed content, to turn on and off.
-- **Setting up on the phone:** sign in with your Microsoft account, and the game's files come from Mojang and are prepared on the phone, by a Java runtime fetched just for that and removed after, with every language the game has. While it works, fish in a little pond, or change the settings in a hand-drawn skin made for this screen (the game's own look is part of what is being prepared). Resources prepared on a computer still open too.
-- **The game:** singleplayer with vanilla's world generation, mobs, villagers, raids, redstone, every command, the HUD and the recipe book, on saves in vanilla's format, saved as soon as the app leaves the screen. Worlds from 1.8 to 26.2 are upgraded as vanilla does. Starling follows Sunrise closely.
-- **Touch controls:** every action on screen, from the movement stick to the hotbar, chat, commands and F3, with a layout you can move, resize and fade in the game, before a world too, and Sneak as Hold or Toggle. Bedrock's control modes: a stick (floating or fixed) or a D-pad, and tap to interact (a tap hits the mob or uses the block under the finger, a press breaks the block, interacts with the mob or uses the item in the air) or aim crosshair. F3 held offers its combinations (chunk borders, hitboxes, tooltips...); Pick Block and the player list are buttons to turn on; the phone buzzes when a block breaks or a stack splits, and it can aim by turning (gyroscope, off by default). They wear Bedrock's own buttons, fetched on the phone from Mojang's samples repository after the preparing (Starling ships none of them, only their names and hashes), else Starling's own.
-- **Custom controls:** open **H > Controls > Customize Controls**, or **Options > Controls > Customize Layout**. The Horizon Android editor supports MCPE and GoyControl, separate presets, undo/redo, button dimensions, colors, visibility, and up to three input bindings. **Look while interacting** includes attack and use/place gestures; **360-degree movement** is off by default. See [Android controls](docs/android-controls.md).
-- **Bedrock Inventory:** the creative inventory shows the items and your inventory side by side, with six rows of items and a 2x2 crafting grid, and a tap takes a full stack. It is on by default; turn it off in **Options > Controls** for the Java layout.
-- **Your name and your skin:** in Options > Skin Customization, the name your worlds use and a skin from your files (or `Starling/skins`), classic or slim; a skin PNG opened with Starling is put on at once.
-- **The phone's own keyboard:** a tap on a text field brings it up and a tap beside it puts it away, on every screen. Its suggestions, autocorrect, swipe typing and clipboard in the chat, signs and books (commands and searches go without autocorrect), a Paste button on the chat bar, and Enter finishing a command when only one completion fits (`/gamemode c` runs `/gamemode creative`).
-- **Coming from Horizon Android:** Starling offers to bring its worlds and resource packs over, in the setup or over the title screen, and copies them: Horizon Android keeps its own.
-- **Your files within reach:** worlds, resource packs, shader packs, mods and screenshots live in a `Starling` folder on the phone's storage, which any file manager opens (turned down on the first start, it is offered again by the Open Pack Folder buttons). Open a `.starling` file or a mod with Starling to add a pack, a world or a mod, or export a world as a folder through the phone's file manager.
-- **Made for phones:** settings picked for your device on the first start, and a stats overlay for FPS, memory and temperature.
-- **Sunrise's own extras:** Sunrise's settings screen (**Options > Sunrise Settings**), graphics presets and more, all off by default where they would change the vanilla look. See [Settings](https://playsunrise.net/docs/settings).
-- **Resource packs and data packs:** resource packs work, and data packs load functions, predicates and item modifiers.
-- **Servers:** offline-mode servers, behind a proxy such as Velocity too, with their resource packs, coloured chat, boss bars, signs, workstation menus (enchanting, anvil, smithing...), flight and the attributes they set. Plugin servers' dialogs, chat buttons, custom armour (ItemsAdder, Nexo), models riding their mobs (ModelEngine, BetterModel) and clickable furniture work, and the touch stick moves in a way each server's anticheat (GrimAC and the like) accepts: Free Direction, D-pad or Analog, remembered per server.
-- **Shader packs:** Iris and OptiFine packs such as Complementary, MakeUp, BSL, Photon and Bliss run on the phone, translated when they load, beside Sunrise's own WGSL packs and Starling's ray tracing: put them in `Starling/shaderpacks` and pick one in **Options > Sunrise Settings > Shaders**. See the [roadmap](roadmap/starling.md).
-- **Starling Visuals:** Starling's own shader pack, made for phones, which comes with the app and every profile: pick it on the same **Shaders** tab ([packaging/shaderpacks/starling-visuals](packaging/shaderpacks/starling-visuals), also `StarlingVisuals.zip` on the releases page). Sunlight and shadows, water with waves and depth, haze thicker down low and at dawn, sun rays through the trees and clouds, bloom, and light from a torch in your hand.
-- **Mods:** Sunrise's mods, from its registry: content mods, and native mods with a library built for your exact Starling, asked for from the phone. See [Mods](#mods).
+- **গেমের আগে launcher:** আলাদা world, mod ও settings-সহ profile; Sunrise registry ও Modrinth-এর mod, resource pack এবং shader pack-এর catalog; এবং install করা content চালু বা বন্ধ করার ব্যবস্থা।
+- **ফোনে setup:** Microsoft account দিয়ে sign in করলে Mojang থেকে game file আনা হয় এবং ফোনেই প্রস্তুত করা হয়। এ কাজের জন্য Java runtime অস্থায়ীভাবে আনা হয়, কাজ শেষে সরিয়ে ফেলা হয়; গেমের সব ভাষাই থাকে। প্রস্তুতির সময় ছোট পুকুরে মাছ ধরা যায়, অথবা এই screen-এর জন্য হাতে আঁকা skin-এ থাকা settings বদলানো যায়—প্রস্তুতির অংশ হিসেবে গেমের নিজস্ব চেহারাও এতে আছে। কম্পিউটারে তৈরি resource-ও খোলা যায়।
+- **গেম:** singleplayer-এ vanilla world generation, mob, villager, raid, redstone, সব command, HUD ও recipe book আছে। Save vanilla format-এ থাকে এবং app screen ছাড়লেই সংরক্ষিত হয়। 1.8 থেকে 26.2-এর world vanilla-র নিয়মে upgrade হয়। Starling, Sunrise-এর সঙ্গে ঘনিষ্ঠভাবে তাল মিলিয়ে চলে।
+- **Touch control:** movement stick থেকে hotbar, chat, command ও F3—সব কাজের control screen-এ আছে। গেমের ভেতরে, world-এ ঢোকার আগেও layout সরানো, আকার বদলানো ও স্বচ্ছ করা যায়; Sneak-কে Hold বা Toggle করা যায়। Bedrock-এর control mode হিসেবে floating/fixed stick বা D-pad বেছে নেওয়া যায়। Tap করলে mob-কে আঘাত করা বা আঙুলের নিচের block ব্যবহার করা যায়; চেপে ধরলে block ভাঙা, mob-এর সঙ্গে interaction বা বাতাসে item ব্যবহার করা যায়। চাইলে aim করার জন্য crosshair ব্যবহার করুন। F3 চেপে ধরলে chunk border, hitbox, tooltip ইত্যাদির combination আসে। Pick Block ও player list-এর জন্য আলাদা button চালু করা যায়। Block ভাঙলে বা stack ভাগ করলে ফোন vibration দিতে পারে; gyroscope দিয়ে aim করাও যায় (default-এ বন্ধ)। প্রস্তুতির পর Mojang-এর sample repository থেকে Bedrock-এর button আনা হয়; Starling-এ শুধু তাদের নাম ও hash থাকে। না এলে Starling-এর নিজস্ব button ব্যবহার হয়।
+- **নিজের মতো control:** **H > Controls > Customize Controls** অথবা **Options > Controls > Customize Layout** খুলুন। Horizon Android editor-এ MCPE ও GoyControl, আলাদা preset, undo/redo, button-এর মাপ, রং, visibility এবং সর্বোচ্চ তিনটি input binding আছে। **Look while interacting**-এ attack ও use/place gesture-ও আছে; **360-degree movement** default-এ বন্ধ। দেখুন [Android controls](docs/android-controls.md)।
+- **Bedrock Inventory:** creative inventory-তে item এবং আপনার inventory পাশাপাশি দেখা যায়; ছয় সারির item ও 2×2 crafting grid আছে, আর tap করলে পুরো stack নেওয়া যায়। এটি default-এ চালু; Java layout চাইলে **Options > Controls** থেকে বন্ধ করুন।
+- **নাম ও skin:** **Options > Skin Customization**-এ world-এ ব্যবহৃত নাম এবং নিজের file বা `Starling/skins` থেকে skin বেছে নিন—classic বা slim। Starling দিয়ে skin PNG খুললে সেটি সঙ্গে সঙ্গে পরা হয়।
+- **ফোনের keyboard:** যেকোনো screen-এ text field-এ tap করলে keyboard আসে; পাশে tap করলে বন্ধ হয়। Chat, sign ও book-এ suggestion, autocorrect, swipe typing এবং clipboard চলে; command ও search-এ autocorrect থাকে না। Chat bar-এ Paste button আছে। একটিমাত্র completion মিললে Enter command সম্পন্ন করে—যেমন `/gamemode c` দিলে `/gamemode creative` চলে।
+- **Horizon Android থেকে আসা:** setup-এর সময় বা title screen-এ Starling আপনার world ও resource pack নিয়ে আসার প্রস্তাব দেয় এবং সেগুলোর কপি করে; Horizon Android-এ মূলগুলো থাকে।
+- **ফোনের file সহজে পাওয়া:** world, resource pack, shader pack, mod ও screenshot ফোনের storage-এর `Starling` folder-এ থাকে, যা file manager দিয়ে খোলা যায়। প্রথমবার access দিতে অস্বীকার করলেও **Open Pack Folder** button দিয়ে পরে আবার প্রস্তাব নেওয়া যায়। Starling দিয়ে `.starling` file বা mod খুলে pack, world বা mod যোগ করুন; ফোনের file manager দিয়ে world folder হিসেবে export-ও করা যায়।
+- **ফোনের জন্য তৈরি:** প্রথম start-এ device অনুযায়ী settings বেছে নেওয়া হয়; FPS, memory ও temperature দেখানো stats overlay-ও আছে।
+- **Frostline Glass interface:** পুরো launcher-এ FURUES-এর নিজস্ব deep-navy ও ice-cyan palette, হালকা translucent rounded panel, frosted rim, gradient action button, glass navigation rail এবং বড় screen-এ quick-access card grid রয়েছে। এটি Cryogenic-এর visual mood থেকে অনুপ্রাণিত, কিন্তু তাদের source code, logo বা UI asset কপি করে তৈরি নয়। Source-এ implementation আছে; Android build ও device preview এখনো বাকি।
+- **ভিডিও wallpaper (implementation চলছে; validation বাকি):** ব্যবহারকারীর দেওয়া Cryogenic bundle থেকে Yellow ও Purple full-MP4 launcher background বেছে নেওয়া যায়। Android MediaCodec সম্পূর্ণ `background01` video loop করে; renderer frame-কে 384×216 HUD texture-এ ছোট করে। শুধু দুইটি full-screen background clip bundle-এ আছে—hero, portrait ও file-manager সংস্করণ নেই। দুই MP4 মিলে প্রতিটি APK-র আকারে 56,047,223 byte যোগ করে। কোনো বর্তমান build বা device test playback, lifecycle handling কিংবা performance যাচাই করেনি।
+- **Sunrise-এর নিজস্ব সুবিধা:** Sunrise settings screen (**Options > Sunrise Settings**), graphics preset এবং আরও কিছু—vanilla-র চেহারা বদলাতে পারে এমনগুলো default-এ বন্ধ। দেখুন [Settings](https://playsunrise.net/docs/settings)।
+- **Resource pack ও data pack:** resource pack কাজ করে; data pack function, predicate ও item modifier load করে।
+- **Server:** offline-mode server এবং Velocity-এর মতো proxy-র পেছনের server-ও চলে; resource pack, রঙিন chat, boss bar, sign, workstation menu (enchanting, anvil, smithing…), flight এবং server-নির্ধারিত attribute-ও আছে। Plugin server-এর dialog, chat button, custom armor (ItemsAdder, Nexo), mob-এর সঙ্গে চলা model (ModelEngine, BetterModel) ও clickable furniture চলে। Touch stick-এ Free Direction, D-pad বা Analog বেছে নেওয়া যায়; GrimAC-এর মতো anticheat-এর জন্য পছন্দটি server অনুযায়ী মনে রাখা হয়।
+- **Shader pack:** Complementary, MakeUp, BSL, Photon ও Bliss-এর মতো Iris ও OptiFine pack ফোনে চলে; load হওয়ার সময় translate হয়। Sunrise-এর WGSL pack এবং Starling ray tracing-ও আছে। Pack-গুলো `Starling/shaderpacks`-এ রাখুন, তারপর **Options > Sunrise Settings > Shaders** থেকে বেছে নিন। দেখুন [রোডম্যাপ](roadmap/starling.md)।
+- **Starling Visuals:** ফোনের জন্য তৈরি Starling-এর নিজস্ব shader pack app ও প্রতিটি profile-এর সঙ্গে আসে। **Shaders** tab থেকেই বেছে নিন ([packaging/shaderpacks/starling-visuals](packaging/shaderpacks/starling-visuals); release page-এ `StarlingVisuals.zip`-ও আছে)। এতে সূর্যের আলো ও ছায়া, ঢেউ ও গভীরতাসহ পানি, নিচু জায়গা ও ভোরে ঘন haze, গাছের ফাঁকে সূর্যরশ্মি ও মেঘ, bloom এবং হাতে থাকা মশাল থেকে আলো রয়েছে।
+- **Mod:** Sunrise registry থেকে content mod এবং আপনার নির্দিষ্ট Starling-এর জন্য তৈরি native mod install করা যায়। দেখুন [Mod](#mods)।
 
-## Android status
+<a id="android-status"></a>
+## Android-এর অবস্থা
 
-What the Android port covers so far; what is being done now and next is in the [roadmap](roadmap/starling.md). The game itself is Sunrise's: its parity audit, measured on the desktop, is in [Sunrise's project status](https://github.com/sunrise-org/sunrise#project-status).
+নিচের তালিকা Starling Android port থেকে পাওয়া অবস্থা; এটি বর্তমান FURUES stable release বা device validation-এর ফল নয়। Game engine-এর desktop parity audit আছে [Sunrise project status-এ](https://github.com/sunrise-org/sunrise#project-status); সেটি Android test-এর বিকল্প নয়। Upstream roadmap [এখানে](roadmap/starling.md)।
 
-| Part | Progress | Notes |
+| অংশ | অগ্রগতি | বিবরণ |
 | --- | --- | --- |
-| The game, singleplayer | <img src="docs/media/progress/100.svg" alt="100%"> | Sunrise's game, as on the desktop |
-| Touch controls | <img src="docs/media/progress/100.svg" alt="100%"> | Every action, with an editable layout and buttons of your own; a stick, a D-pad or Free Direction on servers; Bedrock's buttons, fetched from Mojang |
-| Starling folder, `.starling` files and mods | <img src="docs/media/progress/100.svg" alt="100%"> | Packs, worlds, mods and game files, opened with Starling |
-| Resource packs | <img src="docs/media/progress/100.svg" alt="100%"> | Server packs too, loaded without freezing the game |
-| Performance tuning | <img src="docs/media/progress/95.svg" alt="95%"> | Settings picked per phone, resolution down to 25% for weaker ones; mid-range phones not measured yet |
-| Settings | <img src="docs/media/progress/100.svg" alt="100%"> | Options that do nothing are greyed out, those a phone can't use are hidden |
-| Mods | <img src="docs/media/progress/95.svg" alt="95%"> | Sunrise's registry, in the launcher and in the game: content mods, and native mods with a library built for each Starling (64-bit ARM), mods with mixins built together |
-| Servers | <img src="docs/media/progress/100.svg" alt="100%"> | Offline-mode servers and proxies, dialogs, chat buttons and links, secure chat with a signed-in account |
-| Server plugins | <img src="docs/media/progress/100.svg" alt="100%"> | Custom armour from any pack, animated models riding mobs, block and item displays, clickable furniture, item cooldowns, HUD text without shadows |
-| Movement on anticheat servers | <img src="docs/media/progress/95.svg" alt="95%"> | Free Direction, D-pad or Analog per server, no pull-backs on GrimAC or Pika in tests; breaking blocks as vanilla predicts them (a dig before the move into its space); some old-version servers behind ViaVersion still pull back |
-| Shader packs | <img src="docs/media/progress/95.svg" alt="95%"> | Complementary, MakeUp, BSL, Photon and Bliss run on a phone, with Shader Options; some effects still differ |
-| APK builds and updates | <img src="docs/media/progress/100.svg" alt="100%"> | Signed releases on the releases page, offered and installed by the game itself from v0.1.0.1 (the first offered: v0.1.1); every push also builds an APK in GitHub Actions |
-| Open to LAN and invites | <img src="docs/media/progress/95.svg" alt="95%"> | Sunrise's, in the game, and Play with Friends' invite codes; little tried on a phone so far |
-| Physical controllers | <img src="docs/media/progress/100.svg" alt="100%"> | Android's gamepads, tried on a phone |
-| Setting up on the phone | <img src="docs/media/progress/100.svg" alt="100%"> | Prepared on the phone from the official 26.3 files, with Java fetched for it; fishing and hand-drawn settings while it works |
-| Microsoft account sign-in | <img src="docs/media/progress/100.svg" alt="100%"> | On the first start and in the game (the title screen's corner); the code and the ownership check work on a phone |
+| Singleplayer game | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Desktop-এর মতো Sunrise game |
+| Touch control | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | সব কাজের জন্য editable layout ও নিজস্ব button; stick, D-pad বা server-এ Free Direction; Mojang থেকে আনা Bedrock button |
+| Starling folder, `.starling` file ও mod | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Starling দিয়ে pack, world, mod ও game file খোলা যায় |
+| Resource pack | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Server pack-ও চলে, game আটকে না রেখে load হয় |
+| Performance tuning | <img src="docs/media/progress/95.svg" alt="৯৫ শতাংশ"> | Phone অনুযায়ী settings; দুর্বল ফোনে resolution ২৫% পর্যন্ত নামানো যায়; mid-range ফোনের মাপ এখনো নেওয়া হয়নি |
+| Settings | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | যে option কাজ করে না তা ধূসর; ফোনে ব্যবহার করা যায় না এমন option লুকানো থাকে |
+| Mod | <img src="docs/media/progress/95.svg" alt="৯৫ শতাংশ"> | Launcher ও game-এ Sunrise registry; content mod এবং প্রতিটি Starling-এর জন্য তৈরি native mod (64-bit ARM); mixin-সহ mod একসঙ্গে build হয় |
+| Server | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Offline-mode server ও proxy, dialog, chat button/link এবং sign-in করা account-সহ secure chat |
+| Server plugin | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | যেকোনো pack-এর custom armor, mob-এ চলা animated model, block/item display, clickable furniture, item cooldown ও shadow ছাড়া HUD text |
+| Anticheat server-এ চলাচল | <img src="docs/media/progress/95.svg" alt="৯৫ শতাংশ"> | Server অনুযায়ী Free Direction, D-pad বা Analog; GrimAC ও Pika-তে পরীক্ষায় pull-back হয়নি। Vanilla-র পূর্বাভাসমতো block ভাঙে—জায়গায় ঢোকার আগে dig করে। ViaVersion-সহ কিছু পুরোনো server-এ এখনো pull-back হয় |
+| Shader pack | <img src="docs/media/progress/95.svg" alt="৯৫ শতাংশ"> | Complementary, MakeUp, BSL, Photon ও Bliss ফোনে চলে, Shader Options-সহ; কিছু effect এখনো আলাদা |
+| APK build (এই fork) | শুধু CI | `.github/workflows/build-apk.yml` `arm64-v8a` ও `armeabi-v7a` development artifact build করে; default-এ debug key দিয়ে sign হয়; stable প্রকাশ বা release signing যাচাই হয়নি |
+| LAN-এ খেলা ও invite | <img src="docs/media/progress/95.svg" alt="৯৫ শতাংশ"> | Game-এর ভেতরে Sunrise এবং Play with Friends invite code; ফোনে খুব কম পরীক্ষা হয়েছে |
+| Physical controller | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Android gamepad ফোনে পরীক্ষা করা হয়েছে |
+| ফোনে setup | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | Official 26.3 file থেকে ফোনে প্রস্তুত হয়; Java-ও আনা হয়; কাজের সময় মাছ ধরা ও হাতে আঁকা settings ব্যবহার করা যায় |
+| Microsoft account sign-in | <img src="docs/media/progress/100.svg" alt="১০০ শতাংশ"> | প্রথম start-এ ও game-এর ভেতরে (title screen-এর কোণায়); ফোনে code ও ownership check কাজ করে |
 
-The title screen’s account button also manages saved Microsoft, Ely.by and offline
-profiles. See [Android accounts](docs/android-accounts.md) for switching, registration
-and provider compatibility.
+Title screen-এর account button থেকে সংরক্ষিত Microsoft, Ely.by ও offline profile-ও পরিচালনা করা যায়। Switching, registration ও provider compatibility জানতে দেখুন [Android accounts](docs/android-accounts.md)।
 
-ARMv7 build instructions and GPU/memory limitations are documented in
-[Android architectures](docs/android-armv7.md). Release APKs are published for
-ARM64, ARMv7, x86 and x86_64; install the one matching your device.
+ARMv7 build-এর নির্দেশনা এবং GPU/memory সীমাবদ্ধতা [Android architectures](docs/android-armv7.md)-এ আছে। Packaging script ARM64, ARMv7, x86 ও x86_64 চিনতে পারে, কিন্তু repository-র CI workflow শুধু ARM64 ও ARMv7 development artifact build করে; সেগুলো release-sign করা নয়।
 
-Local crash reports, Android exit history and optional CPU/GPU performance
-recordings are available under **Options → Diagnostics**. Export a diagnostic ZIP,
-review it, then share it with a bug report. See [Android diagnostics](docs/android-diagnostics.md)
-for contents, limits and controls. Before installation or after an early startup
-failure, Diagnostics also opens in a separate window; long-press the app icon to
-reach it without starting the game.
+Local crash report, Android exit history এবং ঐচ্ছিক CPU/GPU performance recording **Options → Diagnostics**-এ পাওয়া যায়। Diagnostic ZIP export করে দেখে নিন, তারপর bug report-এর সঙ্গে share করুন। ZIP-এর বিষয়বস্তু, সীমা ও নিয়ন্ত্রণের জন্য দেখুন [Android diagnostics](docs/android-diagnostics.md)। Install করার আগে বা startup-এ তাড়াতাড়ি ব্যর্থ হলে Diagnostics আলাদা window-তেও খোলে; game চালু না করেই পেতে app icon-এ long-press করুন।
 
-## Mods
+<a id="mods"></a>
+## Mod
 
-Starling runs Sunrise's mods. Install them from the catalog, in the launcher or in the game, or open a mod file with Starling: it shows up in **Options > Mods**.
+Starling-এ Sunrise-এর mod চলে। Launcher বা game-এর catalog থেকে install করুন, অথবা mod file Starling দিয়ে খুলুন; তারপর সেটি **Options > Mods**-এ দেখা যাবে।
 
-- **Content mods** (`.smod`): blocks, items, recipes, loot, models and textures, with no code and nothing to compile.
-- **Native mods (64-bit ARM only):** Rust mods. Install one from the catalog, then tap **Options > Mods > Compile**: Starling asks the build service for a library made for your exact Starling and restarts with it, in seconds when it is built already. The mods with mixins you have on are built together, as one library, and a mod that doesn't build is left out while the others play. It needs a connection, and after an update you compile again. A native mod runs as part of the game, so install only the ones you trust. See [how Starling builds them](docs/starling-native-mods.md); [wrench](native-mods/wrench) is an example. Other app architectures explain this limitation and do not offer compilation.
-- **If a native mod stops the game,** Starling names it and offers to turn it off and play, or to start without native mods.
-- **Horizon's mods:** the ones that work on Starling today keep working, and so do the mods made for Starling 0.9.0. New mods should be made for Sunrise: see [making a mod](docs/modding/src/introduction.md).
+- **Content mod** (`.smod`): block, item, recipe, loot, model ও texture—কোনো code লাগে না, compile-ও করতে হয় না।
+- **Native mod (শুধু 64-bit ARM):** Rust mod। Catalog থেকে install করে **Options > Mods > Compile** চাপুন। Build service আপনার নির্দিষ্ট Starling-এর জন্য library তৈরি করে; আগে তৈরি থাকলে কয়েক সেকেন্ডে game restart হয়। চালু থাকা mixin-যুক্ত mod এক library হিসেবে একসঙ্গে build হয়; একটি mod build না হলে সেটি বাদ দিয়ে অন্যগুলো চালু থাকে। Internet দরকার, update-এর পর আবার compile করতে হয়। Native mod game-এর অংশ হিসেবে চলে, তাই কেবল বিশ্বাস করেন এমন mod install করুন। [Starling কীভাবে এগুলো build করে](docs/starling-native-mods.md) দেখুন; [wrench](native-mods/wrench) একটি উদাহরণ। অন্য app architecture-এ এই সীমাবদ্ধতা ব্যাখ্যা করা হয় এবং compile করার সুবিধা দেওয়া হয় না।
+- **Native mod-এ game বন্ধ হয়ে গেলে:** Starling mod-টির নাম জানায় এবং সেটি বন্ধ করে চালানোর, অথবা native mod ছাড়া শুরু করার প্রস্তাব দেয়।
+- **Horizon `.hmod` package:** Launcher-এ adoption path আছে, তবে সব mod-এর compatibility নিশ্চিত নয়। এই checkout-এ adopter-এর `starling-origin.sha256` provenance file native build input থেকে বাদ দেওয়া হয়েছে এবং import regression test যোগ হয়েছে; এই workspace-এ কোনোটিই compile বা run করা হয়নি। Focused test এবং device-এ import/compile flow পাস না করা পর্যন্ত `.hmod` support-কে যাচাই না হওয়া হিসেবে ধরুন। নতুন mod Sunrise-এর জন্য তৈরি করুন: দেখুন [mod তৈরির নির্দেশনা](docs/modding/src/introduction.md)।
 
-Java mods (Fabric, NeoForge, Forge) don't run: there is no Java in the game.
+Java mod (Fabric, NeoForge, Forge) চলে না: game-এ Java নেই।
 
-## Build from source
+<a id="build-from-source"></a>
+## সোর্স থেকে build
 
-For developers. Requirements: Rust 1.95 or newer with the `aarch64-linux-android` target, [cargo-ndk](https://github.com/bbqsrc/cargo-ndk), the Android SDK (build-tools 35.0.0, platform 36, NDK r28c), a JDK 25 and Python 3.10 or newer.
+Developer-দের জন্য। [`tools/ci/rust-version`](tools/ci/rust-version)-এ নির্দিষ্ট Rust version ব্যবহার করুন; `tools/ci/rustup_install.sh` দিয়ে সেটি ও `rust-src` component install করুন। Android build-এর জন্য `aarch64-linux-android` target, [cargo-ndk](https://github.com/bbqsrc/cargo-ndk), Android SDK (build-tools 35.0.0, platform 36, NDK r28c), JDK 25 এবং Python 3.10 বা নতুন সংস্করণও লাগবে। ধাপে ধাপে arm64 build ও profile flag-এর জন্য workflow-টাই অনুসরণযোগ্য উদাহরণ।
 
 ```sh
-git clone -b starling https://github.com/starling-client/starling.git
-cd starling
-python packaging/android/build_apk.py            # the APK lands in target/android/
+git clone https://github.com/sorufabegum374-blip/zenlauncher.git
+cd zenlauncher
+python packaging/android/build_apk.py            # target/android/-এ development APK তৈরি হবে
 ```
 
-The build compiles the original exporter classes with the host JDK and
-packages their checked bundle. It uses `SUNRISE_MINECRAFT_DIR` as a read-only
-source when set; otherwise it downloads checksum-pinned compilation inputs into
-an ignored build cache. Minecraft jars, libraries and assets are never packaged.
+Build-এ host JDK দিয়ে মূল exporter class compile হয় এবং যাচাই করা bundle package করা হয়। `SUNRISE_MINECRAFT_DIR` সেট করলে সেটিকে শুধু পড়ার উৎস হিসেবে ব্যবহার করা হয়; না হলে checksum-এ বাঁধা compilation input ignored build cache-এ download হয়। Minecraft jar, library বা asset APK-তে package করা হয় না।
 
-The setup's hand-drawn skin is made by `python packaging/lowbudget/make.py` (with Pillow) into `packaging/lowbudget/pack`, which the APK carries as it is.
+Setup-এর হাতে আঁকা skin Pillow-সহ `python packaging/lowbudget/make.py` চালিয়ে `packaging/lowbudget/pack`-এ তৈরি হয়; APK এই folder-টিই বহন করে।
 
-The APK contains no game files. On the phone, Starling downloads them from Mojang's servers and prepares them there. To prepare them on a computer instead, it builds its resources from **your own copy** of Minecraft: Java Edition 26.3, verified against the checksums in `research-lock.json`, the same way Sunrise does:
+APK-তে game file থাকে না। ফোনে Starling Mojang-এর server থেকে সেগুলো download করে প্রস্তুত করে। কম্পিউটারে আগে প্রস্তুত করতে চাইলে Sunrise-এর মতোই Minecraft: Java Edition 26.3-এর **আপনার নিজের কপি** থেকে resource তৈরি হবে; `research-lock.json`-এর checksum দিয়ে তা যাচাই করা হয়:
 
-1. **Client:** install Java Edition with the official launcher and play 26.3 once. Sunrise reads `versions/26.3/`, `libraries/` and `assets/` from the launcher's game directory. If yours lives elsewhere, pass `--minecraft-dir` or set `SUNRISE_MINECRAFT_DIR`.
-2. **Server jar:** the 26.3 server jar, from the `downloads.server.url` in your launcher's `versions/26.3/26.3.json`. Pass it with `--server-jar` or set `SUNRISE_SERVER_JAR`.
+1. **Client:** Official launcher দিয়ে Java Edition install করে 26.3 একবার চালান। Sunrise launcher-এর game directory থেকে `versions/26.3/`, `libraries/` ও `assets/` পড়ে। অন্য জায়গায় থাকলে `--minecraft-dir` দিন বা `SUNRISE_MINECRAFT_DIR` সেট করুন।
+2. **Server jar:** Launcher-এর `versions/26.3/26.3.json`-এ থাকা `downloads.server.url` থেকে 26.3 server jar নিন। `--server-jar` দিয়ে path দিন বা `SUNRISE_SERVER_JAR` সেট করুন।
 
 ```sh
-cargo run --release -p sunrise-prepare -- --prepare --server-jar ~/Downloads/server.jar   # needs JDK 25
+cargo run --release -p sunrise-prepare -- --prepare --server-jar ~/Downloads/server.jar   # JDK 25 লাগবে
 ```
 
-The prepared files land in the gitignored `.local/sunrise-client/26.3`. Zip that folder, rename the zip to `.starling` and open it with Starling. It is derived from the game: never commit it or share it.
+প্রস্তুত file gitignored `.local/sunrise-client/26.3`-এ থাকবে। Folder-টি zip করে `.starling` নাম দিন, তারপর Starling দিয়ে খুলুন। এটি game থেকে তৈরি—কখনো commit বা share করবেন না।
 
-## Contributing
+## অবদান
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Changes to the game itself belong upstream, in [Sunrise](https://github.com/sunrise-org/sunrise); Starling is the Android app around it.
+Issue ও pull request স্বাগত; দেখুন [CONTRIBUTING.md](CONTRIBUTING.md)। Game-এর পরিবর্তন upstream [Sunrise](https://github.com/sunrise-org/sunrise)-এ জমা দিন; Starling হলো তার চারপাশের Android app।
 
-## Licence
+## লাইসেন্স ও upstream-কে কৃতিত্ব
 
-Starling is a fork of Sunrise and keeps its licence: the [PolyForm Shield licence with the Sunrise Additional Terms](LICENSE) ([what that means](LICENSING.md)). Code that came from Horizon is also available under its original [MIT licence](LICENSES/MIT-Horizon.txt). Dependencies keep their own licences. Minecraft is a trademark of Mojang Synergies AB; Minecraft code and assets belong to Mojang and Microsoft and are covered by the [Minecraft EULA](https://www.minecraft.net/en-us/eula). Prepared resources stay on your devices and are never published.
+এই fork-এ থাকা মূল notice ও license-এর বাধ্যবাধকতা বহাল; FURUES নাম দেওয়ায় সেগুলো বদলে যায় না। দেখুন [LICENSE](LICENSE), [LICENSING.md](LICENSING.md), [CREDITS.md](CREDITS.md) এবং [third-party notice](THIRD_PARTY_NOTICES.md)। Tree-তে Starling-এর Android client ও Sunrise Rust game engine আছে; Horizon থেকে আসা code ও dependency নিজ নিজ license অনুযায়ী থাকে। Minecraft, Mojang Synergies AB-এর trademark; Minecraft-এর code ও asset Mojang এবং Microsoft-এর মালিকানাধীন এবং [Minecraft EULA](https://www.minecraft.net/en-us/eula)-এর আওতায়। প্রস্তুত resource খেলোয়াড়ের নিজের কপি থেকে তৈরি হয়, এখানে প্রকাশ করা হয় না।
 
-Third-party credits and licenses: [Third-party notices](THIRD_PARTY_NOTICES.md).
+## প্রকল্পের কৃতিত্ব
 
-## Author
-
-Starling, the Android port, by JuanLuci ([@JuanLuci](https://github.com/JuanLuci)), co-founded with Vasysik ([@Vasysik](https://github.com/Vasysik)). Sunrise is made by [the Sunrise contributors](https://github.com/sunrise-org/sunrise), on Horizon by [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)).
-
-Tested on a POCO F6 Pro (Snapdragon 8 Gen 2, Adreno 740, 12 GB of RAM, Android 16). It has also run on a Tecno Pova 7, on Mali-G57 and Mali-G68 GPUs, on a Redmi Note 8 (Mali-G52) and on many others.
+FURUES/Zenox Launcher-এর সংযোজন Zenox Launcher প্রকল্পকে (FLICXO) কৃতিত্ব দেয়; Starling Android client এবং Sunrise/Horizon-এর অবদানকারীদের upstream কৃতিত্বও বহাল। কাজের বিভাজনের জন্য দেখুন [CREDITS.md](CREDITS.md)। Samsung A10-এ FPS, loading time বা crash rate-এর কোনো ফল এই README-তে দাবি করা হয়নি; device verification এখনো বাকি।

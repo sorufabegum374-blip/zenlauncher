@@ -45,6 +45,20 @@ impl Bundle {
                     "{other} and {name} differ only by case, which a Windows or macOS extraction cannot keep apart"
                 ));
             }
+            // Horizon packages adopted by the launcher carry the SHA-256 of their original
+            // `.hmod` as metadata. It is not a source file or a resource to compile into the
+            // Sunrise mod; validate its shape, then keep it out of the build input.
+            if name == crate::horizon::ORIGIN {
+                let mut digest = Vec::new();
+                (&mut entry)
+                    .take(65)
+                    .read_to_end(&mut digest)
+                    .map_err(|e| format!("{name}: {e}"))?;
+                if digest.len() != 64 || !digest.iter().all(u8::is_ascii_hexdigit) {
+                    return Err(format!("{name}: invalid origin SHA-256"));
+                }
+                continue;
+            }
             // TOLERANCE (#5973), the only one: `build` from Nov 25 until #5974 packed the root
             // registry page as source. Only the root `page.toml` and what is under the root
             // `page/` are skipped, after every check above, so no digest changes; any other
@@ -209,6 +223,26 @@ mod tests {
         assert_eq!(bundle.files["data/veinminer/table.bin"], bytes);
         assert_eq!(bundle.files["src/lib.rs"], b"fn hook() {}");
         assert!(bundle.files.contains_key(crate::manifest::MANIFEST));
+    }
+
+    #[test]
+    fn an_adopted_horizon_origin_is_metadata_not_a_native_build_input() {
+        let digest = "a".repeat(64);
+        let bundle = read(
+            "horizon-origin",
+            &manifest(),
+            &[(crate::horizon::ORIGIN, digest.as_bytes())],
+        )
+        .unwrap();
+        assert_eq!(bundle.manifest.id, "veinminer");
+        assert!(!bundle.files.contains_key(crate::horizon::ORIGIN));
+
+        let invalid = read(
+            "invalid-horizon-origin",
+            &manifest(),
+            &[(crate::horizon::ORIGIN, b"not-a-sha256")],
+        );
+        assert!(invalid.is_err());
     }
 
     #[test]

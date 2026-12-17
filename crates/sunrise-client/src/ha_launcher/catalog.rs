@@ -150,6 +150,9 @@ pub struct Config {
     /// The live wallpaper over that art (ha_launcher::live_wall), a 15 s GPU loop.
     #[serde(default)]
     pub live_wall: crate::ha_launcher::live_wall::LiveWall,
+    /// The selected full-MP4 Cryogenic background bundle, decoded by Android MediaCodec.
+    #[serde(default)]
+    pub video_wallpaper: crate::ha_launcher::video_wallpaper::VideoWallpaper,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +271,15 @@ impl Config {
             .unwrap_or_default();
         config.device.migrate_missing(&value, &legacy);
         config.name = truncate_player_name(&config.name);
+        // Move only the untouched built-in FURUES palette to Frostline Glass. Player-selected
+        // presets and any custom colors remain exactly as saved.
+        if value
+            .get("theme")
+            .is_some_and(serde_json::Value::is_object)
+            && config.theme.is_legacy_furues_default()
+        {
+            config.theme = Default::default();
+        }
         config.theme.sanitize();
         crate::ha_launcher::client::ui_theme::set_active_theme(config.theme.resolve());
         crate::ha_launcher::client::ui_theme::motion::set_reduced_motion(
@@ -2452,8 +2464,22 @@ fn clean_markdown_body(raw: &str) -> String {
 
 #[cfg(test)]
 mod package_id_tests {
-    use super::package_mod_id;
+    use super::{Config, package_mod_id};
     use std::io::Write;
+
+    #[test]
+    fn an_existing_launcher_config_defaults_the_new_video_choice_to_off() {
+        let mut saved = serde_json::to_value(Config::default()).unwrap();
+        saved
+            .as_object_mut()
+            .unwrap()
+            .remove("video_wallpaper");
+        let loaded: Config = serde_json::from_value(saved).unwrap();
+        assert_eq!(
+            loaded.video_wallpaper,
+            crate::ha_launcher::video_wallpaper::VideoWallpaper::None
+        );
+    }
 
     /// A catalog download is named with its version: the switch is keyed by the manifest's id.
     #[test]

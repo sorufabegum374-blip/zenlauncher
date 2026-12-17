@@ -1,0 +1,244 @@
+name: Build ZenLauncher 32-bit dev APK (handoff reconstruction)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      handoff_url:
+        description: Short-lived Google Drive download URL for FURUES-32BIT-APK-HANDOFF.zip (required unless the branch already carries the reconstructed source)
+        required: false
+        type: string
+        default: ''
+      mode:
+        description: 'reconstruct = fetch/verify/apply/push source only; build = full pipeline'
+        required: false
+        default: build
+        type: choice
+        options:
+          - reconstruct
+          - build
+
+permissions:
+  contents: write
+
+jobs:
+  reconstruct:
+    name: fetch handoff package and reconstruct source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Skip when the branch already carries the reconstructed source
+        id: state
+        run: |
+          if git ls-files --error-unmatch crates/sunrise-client/src/ha_launcher/video_wallpaper.rs > /dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "Reconstructed source already present on this branch; skipping download/apply."
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the handoff package
+        if: steps.state.outputs.already == 'false'
+        env:
+          HANDOFF_URL: ${{ inputs.handoff_url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HANDOFF_URL" ]; then
+            echo "handoff_url input is required when the branch has no reconstructed source yet." >&2
+            exit 1
+          fi
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/handoff.zip" "$HANDOFF_URL"
+          ls -l "$RUNNER_TEMP/handoff.zip"
+          mkdir -p "$RUNNER_TEMP/handoff"
+          unzip -q "$RUNNER_TEMP/handoff.zip" -d "$RUNNER_TEMP/handoff"
+          find "$RUNNER_TEMP/handoff" -maxdepth 2 -type f | sort
+
+      - name: Verify checksums before applying anything
+        if: steps.state.outputs.already == 'false'
+        run: |
+          set -euo pipefail
+          PATCH=$(find "$RUNNER_TEMP/handoff" -name 'furues-working-tree.patch' -print -quit)
+          test -n "$PATCH"
+          PKGDIR=$(dirname "$PATCH")
+          cd "$PKGDIR"
+          # Payload hashes pinned in FURUES-32BIT-APK-HANDOFF.md section 4.
+          cat > /tmp/expected.sha256 <<'EOF'
+          478d83ba002b376cf8fbbef24b00e60307a14315c0bbcd7acaaf7de4bf0b1bc0  furues-working-tree.patch
+          388f4df515f7c0be620d69ca980dc7e612480555f813499ab3337888764333b3  furues-untracked.tar.gz
+          8c6e49d9129d4e8daca2ea65dbf6d9f67eadc71c3465a4b4a16f7822760bf849  build-apk-armv7-dev.yml
+          EOF
+          sha256sum -c /tmp/expected.sha256
+          SUMS=$(find "$RUNNER_TEMP/handoff" -maxdepth 2 -name '*SHA256SUMS*' -print -quit)
+          if [ -n "$SUMS" ]; then
+            echo "Also checking the package SHA256SUMS file:"
+            (cd "$(dirname "$SUMS")" && sha256sum -c "$(basename "$SUMS")")
+          fi
+
+      - name: Apply the tracked patch and unpack the untracked sources
+        if: steps.state.outputs.already == 'false'
+        run: |
+          set -euo pipefail
+          PATCH=$(find "$RUNNER_TEMP/handoff" -name 'furues-working-tree.patch' -print -quit)
+          PKGDIR=$(dirname "$PATCH")
+          if git apply --check --binary "$PATCH"; then
+            git apply --binary "$PATCH"
+            echo "Patch applied cleanly."
+          else
+            echo "Clean apply failed; falling back to git apply --3way."
+            git apply --3way --binary "$PATCH"
+          fi
+          tar -xzf "$PKGDIR/furues-untracked.tar.gz" -C .
+          git diff --check HEAD
+          git status --short
+
+      - name: Commit and push the reconstructed source
+        if: steps.state.outputs.already == 'false'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "reconstruct FURUES armeabi-v7a dev working tree from handoff package"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git log --oneline -2
+
+  build-armv7-dev:
+    name: build (armeabi-v7a, dev)
+    if: ${{ inputs.mode == 'build' }}
+    needs: reconstruct
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      # Prepared workflow step, plus ref so this job sees the source that the
+      # reconstruct job pushed after this run was dispatched.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          cmdline-tools-version: latest
+
+      - name: Install the build-tools, platform and NDK pinned by build_apk.py
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for 32-bit Android and cargo-ndk
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal \
+            --component rust-src --target armv7-linux-androideabi
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Make room for the build
+        run: |
+          sudo swapoff -a || true
+          where=/mnt size=20G
+          avail=$(df --output=avail -BG "$where" 2>/dev/null | tail -1 | tr -dc 0-9)
+          if [ "${avail:-0}" -lt 30 ]; then where=$RUNNER_TEMP size=10G; fi
+          sudo fallocate -l "$size" "$where/release.swap"
+          sudo chmod 600 "$where/release.swap"
+          sudo mkswap "$where/release.swap" > /dev/null
+          sudo swapon "$where/release.swap"
+          free -h
+          echo "CARGO_BUILD_JOBS=1" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_DEV_CODEGEN_UNITS=1" >> "$GITHUB_ENV"
+
+      - name: Build the 32-bit dev APK
+        env:
+          ABI: armeabi-v7a
+          PROFILE: dev
+          MALLOC_ARENA_MAX: "1"
+          MALLOC_TRIM_THRESHOLD_: "65536"
+          MALLOC_MMAP_THRESHOLD_: "65536"
+        run: python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE"
+
+      - name: Verify the APK
+        run: |
+          apk=target/android/zenlauncher-0.9.2-armeabi-v7a.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          unzip -t "$apk"
+          sha256sum "$apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenlauncher-dev-apk-armeabi-v7a
+          path: target/android/zenlauncher-0.9.2-armeabi-v7a.apk
+          retention-days: 90
+
+  deliver-apk:
+    name: commit APK to the branch for retrieval
+    if: ${{ inputs.mode == 'build' }}
+    needs: build-armv7-dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Download the APK artifact of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          run_id="${{ github.run_id }}"
+          art_id=$(gh api "repos/$repo/actions/runs/$run_id/artifacts" \
+            --jq '.artifacts[] | select(.name=="zenlauncher-dev-apk-armeabi-v7a") | .id' | head -1)
+          test -n "$art_id"
+          curl -fL --retry 3 --retry-delay 5 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$repo/actions/artifacts/$art_id/zip" \
+            -o "$RUNNER_TEMP/artifact.zip"
+          mkdir -p "$RUNNER_TEMP/art"
+          unzip -q "$RUNNER_TEMP/artifact.zip" -d "$RUNNER_TEMP/art"
+          find "$RUNNER_TEMP/art" -type f -ls
+
+      - name: Commit the APK to the branch for retrieval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(find "$RUNNER_TEMP/art" -name '*.apk' -print -quit)
+          test -n "$apk"
+          test -s "$apk"
+          mkdir -p artifacts
+          sha256sum "$apk" | tee "artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.sha256"
+          size=$(stat -c%s "$apk")
+          if [ "$size" -gt 95000000 ]; then
+            echo "APK is $size bytes (>95 MB); splitting so every git blob stays under GitHub's 100 MB limit."
+            split -b 90000000 -d -a 1 "$apk" artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.part
+            printf 'Reassemble with: cat artifacts/zenlauncher-0.9.2-armeabi-v7a.apk.part* > zenlauncher-0.9.2-armeabi-v7a.apk\n' \
+              > artifacts/README.txt
+          else
+            cp "$apk" artifacts/zenlauncher-0.9.2-armeabi-v7a.apk
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts
+          git commit -m "add built armeabi-v7a dev APK artifact"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git log --oneline -2

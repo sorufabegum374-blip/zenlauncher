@@ -1,8 +1,7 @@
-# FURUES video wallpapers
+# Zenox Launcher video wallpapers
 
 `yellow-background.mp4` and `purple-background.mp4` are the `background01.file` clips from the
-Drive-supplied `RussoViller-Yellow-Theme.cryo` and `RussoViller-Purple-Theme.cryo` bundles. The
-FURUES launcher has one full-screen backdrop, so these are the two bundle slots mapped into its
+Drive-supplied `RussoViller-Yellow-Theme.cryo` and `RussoViller-Purple-Theme.cryo` bundles. Zenox Launcher has one full-screen backdrop, so these are the two bundle slots mapped into its
 selectable Yellow and Purple presets; hero, portrait, and file-manager clips are not packaged.
 
 The public redistribution permission was explicitly confirmed by the user on 2026-12-09. This is a

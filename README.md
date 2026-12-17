@@ -18,16 +18,16 @@
   <a href="https://github.com/sunrise-org/sunrise"><b>Sunrise</b></a>
 </p>
 
-# FURUES Launcher
+# Zenox Launcher
 
-**FURUES Launcher (Zenox Launcher প্রকল্প)** হলো Starling-এর Android client এবং Sunrise Rust game engine-এর ওপর তৈরি একটি অনানুষ্ঠানিক Android launcher/client। এই fork-এ কাস্টমাইজ করা engine-টির নাম FURUES। এই প্রকল্পের নিজস্ব পরিবর্তন এবং upstream-এর অবদান আলাদা করে দেখানো হয়েছে [CREDITS.md](CREDITS.md), [LICENSE](LICENSE) ও [THIRD_PARTY_NOTICES.md)-এ। এই README একটি development checkout-এর বিবরণ—যাচাইকৃত stable release-এর নয়। Upstream desktop test বা CI build দেখে Samsung A10-এ performance কিংবা compatibility সম্পর্কে সিদ্ধান্ত নেবেন না।
+**Zenox Launcher (FURUES engine)** হলো Starling-এর Android client এবং Sunrise Rust game engine-এর ওপর তৈরি একটি অনানুষ্ঠানিক Android launcher/client। এই fork-এ কাস্টমাইজ করা engine-টির নাম FURUES। এই প্রকল্পের নিজস্ব পরিবর্তন এবং upstream-এর অবদান আলাদা করে দেখানো হয়েছে [CREDITS.md](CREDITS.md), [LICENSE](LICENSE) ও [THIRD_PARTY_NOTICES.md)-এ। এই README একটি development checkout-এর বিবরণ—যাচাইকৃত stable release-এর নয়। Upstream desktop test বা CI build দেখে Samsung A10-এ performance কিংবা compatibility সম্পর্কে সিদ্ধান্ত নেবেন না।
 
-> এটি Minecraft-এর আনুষ্ঠানিক পণ্য নয়; Mojang বা Microsoft-এর অনুমোদিত বা সংশ্লিষ্টও নয়। FURUES Launcher-এ Minecraft-এর code, asset বা data নেই। Minecraft: Java Edition 26.3-এর আপনার নিজের আইনসম্মতভাবে পাওয়া কপি ব্যবহার করুন।
+> এটি Minecraft-এর আনুষ্ঠানিক পণ্য নয়; Mojang বা Microsoft-এর অনুমোদিত বা সংশ্লিষ্টও নয়। Zenox Launcher-এ Minecraft-এর code, asset বা data নেই। Minecraft: Java Edition 26.3-এর আপনার নিজের আইনসম্মতভাবে পাওয়া কপি ব্যবহার করুন।
 
 <a id="download"></a>
 ## ডাউনলোড
 
-**এই workflow থেকে কোনো stable FURUES release প্রকাশিত হয়নি।** Repository-তে থাকা [Build ZenLauncher APK workflow](.github/workflows/build-apk.yml) `zenlauncher-dev-apk-arm64-v8a` এবং `zenlauncher-dev-apk-armeabi-v7a` নামে development APK artifact আপলোড করে; এগুলো ৯০ দিন রাখা হয়। এগুলো CI artifact, stable release নয়। Workflow-তে release প্রকাশের job নেই এবং release keystore-ও সেট করা নেই। `build_apk.py` `apksigner verify` চালায়, কিন্তু `SUNRISE_ANDROID_KEYSTORE` না দিলে local debug key দিয়ে APK sign করে। এটিকে release signing মনে করবেন না।
+**এই workflow থেকে কোনো stable Zenox release প্রকাশিত হয়নি।** Repository-তে থাকা [Build ZenLauncher APK workflow](.github/workflows/build-apk.yml) `zenlauncher-dev-apk-arm64-v8a` এবং `zenlauncher-dev-apk-armeabi-v7a` নামে development APK artifact আপলোড করে; এগুলো ৯০ দিন রাখা হয়। এগুলো CI artifact, stable release নয়। Workflow-তে release প্রকাশের job নেই এবং release keystore-ও সেট করা নেই। `build_apk.py` `apksigner verify` চালায়, কিন্তু `SUNRISE_ANDROID_KEYSTORE` না দিলে local debug key দিয়ে APK sign করে। এটিকে release signing মনে করবেন না।
 
 Build script-এ বর্তমানে version name `0.9.2` এবং version code `16` লেখা আছে; এর মানে `0.9.2` নামে stable release প্রকাশিত হয়েছে—এমন নয়। Script-এ চারটি ABI-র target আছে, কিন্তু এই workflow শুধু `arm64-v8a` ও `armeabi-v7a` build করে। Samsung A10-এ FPS, loading time বা crash rate সম্পর্কে এখানে কোনো ফল দাবি করা হচ্ছে না; device validation এখনো বাকি।
 
@@ -35,7 +35,7 @@ Build script-এ বর্তমানে version name `0.9.2` এবং version
 
 ## ফিচারসমূহ
 
-নিচের তালিকায় Starling/Sunrise থেকে পাওয়া এবং source tree-তে থাকা ফিচারগুলো সংক্ষেপে বলা হয়েছে। এটি release acceptance report নয়, FURUES fork-এ device test হয়েছে—এমন দাবি নয়, Samsung A10-এ performance বা compatibility-র প্রমাণও নয়। যেসব বিষয়ে device validation দরকার, সেগুলো এই প্রকল্পের কাজের তালিকায় এখনো খোলা আছে।
+নিচের তালিকায় Starling/Sunrise থেকে পাওয়া এবং source tree-তে থাকা ফিচারগুলো সংক্ষেপে বলা হয়েছে। এটি release acceptance report নয়, Zenox fork-এ device test হয়েছে—এমন দাবি নয়, Samsung A10-এ performance বা compatibility-র প্রমাণও নয়। যেসব বিষয়ে device validation দরকার, সেগুলো এই প্রকল্পের কাজের তালিকায় এখনো খোলা আছে।
 
 - **গেমের আগে launcher:** আলাদা world, mod ও settings-সহ profile; Sunrise registry ও Modrinth-এর mod, resource pack এবং shader pack-এর catalog; এবং install করা content চালু বা বন্ধ করার ব্যবস্থা।
 - **ফোনে setup:** Microsoft account দিয়ে sign in করলে Mojang থেকে game file আনা হয় এবং ফোনেই প্রস্তুত করা হয়। এ কাজের জন্য Java runtime অস্থায়ীভাবে আনা হয়, কাজ শেষে সরিয়ে ফেলা হয়; গেমের সব ভাষাই থাকে। প্রস্তুতির সময় ছোট পুকুরে মাছ ধরা যায়, অথবা এই screen-এর জন্য হাতে আঁকা skin-এ থাকা settings বদলানো যায়—প্রস্তুতির অংশ হিসেবে গেমের নিজস্ব চেহারাও এতে আছে। কম্পিউটারে তৈরি resource-ও খোলা যায়।
@@ -60,7 +60,7 @@ Build script-এ বর্তমানে version name `0.9.2` এবং version
 <a id="android-status"></a>
 ## Android-এর অবস্থা
 
-নিচের তালিকা Starling Android port থেকে পাওয়া অবস্থা; এটি বর্তমান FURUES stable release বা device validation-এর ফল নয়। Game engine-এর desktop parity audit আছে [Sunrise project status-এ](https://github.com/sunrise-org/sunrise#project-status); সেটি Android test-এর বিকল্প নয়। Upstream roadmap [এখানে](roadmap/starling.md)।
+নিচের তালিকা Starling Android port থেকে পাওয়া অবস্থা; এটি বর্তমান Zenox stable release বা device validation-এর ফল নয়। Game engine-এর desktop parity audit আছে [Sunrise project status-এ](https://github.com/sunrise-org/sunrise#project-status); সেটি Android test-এর বিকল্প নয়। Upstream roadmap [এখানে](roadmap/starling.md)।
 
 | অংশ | অগ্রগতি | বিবরণ |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Issue ও pull request স্বাগত; দেখুন [CONTRIBUTING.md](CON
 
 ## লাইসেন্স ও upstream-কে কৃতিত্ব
 
-এই fork-এ থাকা মূল notice ও license-এর বাধ্যবাধকতা বহাল; FURUES নাম দেওয়ায় সেগুলো বদলে যায় না। দেখুন [LICENSE](LICENSE), [LICENSING.md](LICENSING.md), [CREDITS.md](CREDITS.md) এবং [third-party notice](THIRD_PARTY_NOTICES.md)। Tree-তে Starling-এর Android client ও Sunrise Rust game engine আছে; Horizon থেকে আসা code ও dependency নিজ নিজ license অনুযায়ী থাকে। Minecraft, Mojang Synergies AB-এর trademark; Minecraft-এর code ও asset Mojang এবং Microsoft-এর মালিকানাধীন এবং [Minecraft EULA](https://www.minecraft.net/en-us/eula)-এর আওতায়। প্রস্তুত resource খেলোয়াড়ের নিজের কপি থেকে তৈরি হয়, এখানে প্রকাশ করা হয় না।
+এই fork-এ থাকা মূল notice ও license-এর বাধ্যবাধকতা বহাল; Zenox নাম দেওয়ায় সেগুলো বদলে যায় না। দেখুন [LICENSE](LICENSE), [LICENSING.md](LICENSING.md), [CREDITS.md](CREDITS.md) এবং [third-party notice](THIRD_PARTY_NOTICES.md)। Tree-তে Starling-এর Android client ও Sunrise Rust game engine আছে; Horizon থেকে আসা code ও dependency নিজ নিজ license অনুযায়ী থাকে। Minecraft, Mojang Synergies AB-এর trademark; Minecraft-এর code ও asset Mojang এবং Microsoft-এর মালিকানাধীন এবং [Minecraft EULA](https://www.minecraft.net/en-us/eula)-এর আওতায়। প্রস্তুত resource খেলোয়াড়ের নিজের কপি থেকে তৈরি হয়, এখানে প্রকাশ করা হয় না।
 
 ## প্রকল্পের কৃতিত্ব
 

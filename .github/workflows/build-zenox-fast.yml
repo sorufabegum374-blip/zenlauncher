@@ -1,0 +1,96 @@
+name: Build Zenox Fast performance APKs
+
+"on":
+  workflow_dispatch:
+  push:
+    branches: [arena/ff7bce9f-zenlauncher]
+    paths: [.github/workflows/build-zenox-fast.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build-fast:
+    name: Build (${{ matrix.abi }}, fast)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dd29678c41fbcbe99961c082372b5dafaf9f91b0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          cmdline-tools-version: latest
+
+      - name: Install the build-tools, platform and NDK pinned by build_apk.py
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for Android and cargo-ndk
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal \
+            --component rust-src --target ${{ matrix.target }}
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Make room for the build
+        run: |
+          sudo swapoff -a || true
+          where=/mnt size=20G
+          avail=$(df --output=avail -BG "$where" 2>/dev/null | tail -1 | tr -dc 0-9)
+          if [ "${avail:-0}" -lt 30 ]; then where=$RUNNER_TEMP size=10G; fi
+          sudo fallocate -l "$size" "$where/release.swap"
+          sudo chmod 600 "$where/release.swap"
+          sudo mkswap "$where/release.swap" > /dev/null
+          sudo swapon "$where/release.swap"
+          free -h
+          echo "CARGO_BUILD_JOBS=1" >> "$GITHUB_ENV"
+
+      - name: Build the optimized APK
+        env:
+          ABI: ${{ matrix.abi }}
+          PROFILE: fast
+          MALLOC_ARENA_MAX: "1"
+          MALLOC_TRIM_THRESHOLD_: "65536"
+          MALLOC_MMAP_THRESHOLD_: "65536"
+        run: python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE"
+
+      - name: Verify the APK
+        run: |
+          apk=target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          unzip -t "$apk"
+          unzip -Z1 "$apk" | grep -Fx "lib/${{ matrix.abi }}/libsunrise_android.so"
+          sha256sum "$apk" | tee "$apk.sha256"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenox-fast-apk-${{ matrix.abi }}
+          path: |
+            target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk
+            target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 90

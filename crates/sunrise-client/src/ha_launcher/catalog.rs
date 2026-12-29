@@ -344,18 +344,19 @@ impl Config {
             _ => "Auto (Phone DPI)",
         }
     }
-    /// The rendering mode chosen in the launcher, as the instance's graphics API: OpenGL ES, or
-    /// Starling's own choice (Vulkan, and OpenGL ES after a driver that died starting).
+    /// The rendering mode chosen in the launcher, as the instance's graphics API: explicit Vulkan
+    /// or OpenGL ES when selected, or Auto (Vulkan with OpenGL ES recovery fallback) for
+    /// compatibility mode.
     pub fn apply_renderer_to_game(&self, home: &Path) {
         use crate::ha_launcher::client::graphics::GraphicsApi;
         let game = self.game_home(home);
         let _ = std::fs::create_dir_all(&game);
         let options_path = game.join("options.txt");
         let mut settings = crate::ha_launcher::client::settings::Settings::load(&options_path);
-        settings.sunrise.api = if self.renderer == RendererMode::OpenGl {
-            GraphicsApi::OpenGl
-        } else {
-            GraphicsApi::Auto
+        settings.sunrise.api = match self.renderer {
+            RendererMode::Vulkan => GraphicsApi::Vulkan,
+            RendererMode::OpenGl => GraphicsApi::OpenGl,
+            RendererMode::VulkanCompatibility => GraphicsApi::Auto,
         };
         settings.save(&options_path);
     }
@@ -2501,6 +2502,29 @@ mod package_id_tests {
         let jar = dir.join("sodium.jar");
         std::fs::write(&jar, b"not a zip").unwrap();
         assert_eq!(package_mod_id(&jar, "sodium.jar"), "sodium");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn apply_renderer_preserves_explicit_vulkan_selection() {
+        use super::RendererMode;
+        use crate::ha_launcher::client::graphics::GraphicsApi;
+        let dir = std::env::temp_dir().join(format!("zenox-renderer-map-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut config = Config::default();
+
+        for (mode, expected) in [
+            (RendererMode::Vulkan, GraphicsApi::Vulkan),
+            (RendererMode::OpenGl, GraphicsApi::OpenGl),
+            (RendererMode::VulkanCompatibility, GraphicsApi::Auto),
+        ] {
+            config.renderer = mode;
+            config.apply_renderer_to_game(&dir);
+            let loaded =
+                crate::ha_launcher::client::settings::Settings::load(&dir.join("options.txt"));
+            assert_eq!(loaded.sunrise.api, expected);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

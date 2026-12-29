@@ -5,9 +5,21 @@
 #[allow(unused_imports)]
 use super::*;
 
-/// The bytes past which pages of `page_bytes` stop growing: all of them here
-/// (see the 64-bit Android one).
-#[cfg(not(all(target_os = "android", target_pointer_width = "64")))]
+/// The bytes past which pages of `page_bytes` stop growing on 32-bit Android:
+/// 16 MiB for `PAGE_BYTES` pages (section vertices and their indices). With an
+/// 8 MiB growth step, a page doubles at most once before a new page starts,
+/// avoiding large old+new buffer copies in a 32-bit address space on 2 GB phones.
+#[cfg(all(target_os = "android", target_pointer_width = "32"))]
+pub(super) fn page_ceiling(page_bytes: u64) -> u64 {
+    if page_bytes == PAGE_BYTES {
+        16 << 20
+    } else {
+        page_bytes
+    }
+}
+
+/// The bytes past which pages of `page_bytes` stop growing on non-Android targets.
+#[cfg(not(target_os = "android"))]
 pub(super) fn page_ceiling(page_bytes: u64) -> u64 {
     page_bytes
 }

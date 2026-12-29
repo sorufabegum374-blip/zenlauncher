@@ -46,17 +46,35 @@ public final class LauncherActivity extends Activity {
         Uri file = handedFile(intent);
         if (after != 0) {
             showRestarting(intent.getStringExtra(MESSAGE));
+            final long waitStart = SystemClock.elapsedRealtime();
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     // A few seconds at most: the game saves and ends as its activity finishes.
-                    for (int i = 0; i < 100 && alive(after); i++) {
+                    int polls = 0;
+                    boolean stillAlive = true;
+                    for (int i = 0; i < 334; i++) {
+                        polls++;
+                        stillAlive = alive(after);
+                        if (!stillAlive) {
+                            break;
+                        }
                         try {
-                            Thread.sleep(50);
+                            Thread.sleep(15);
                         } catch (InterruptedException e) {
                             break;
                         }
                     }
+                    final long waitMs = SystemClock.elapsedRealtime() - waitStart;
+                    android.util.Log.i(
+                            "starling",
+                            "LauncherActivity: restart wait finished in "
+                                    + waitMs
+                                    + " ms (alive="
+                                    + stillAlive
+                                    + ", polls="
+                                    + polls
+                                    + ")");
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {

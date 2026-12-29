@@ -259,7 +259,7 @@ fn normal_stream_counts_toward_a_shrink() {
         sources: None,
         normals: None,
         capacity,
-        free: FreeList(BTreeMap::from([(GRAIN, capacity - GRAIN)])),
+        free: FreeList::from_single(GRAIN, capacity - GRAIN),
         host: false,
     };
     let mut with = Arena::translucent(&device, 24, 1 << 18).with_normals(true);

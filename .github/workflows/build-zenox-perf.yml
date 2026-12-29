@@ -1,0 +1,164 @@
+name: Build Zenox Perf APKs (ARMv7 + ARM64)
+
+"on":
+  workflow_dispatch:
+  push:
+    branches: [perf/android-a10-fast]
+
+permissions:
+  contents: write
+
+jobs:
+  build-perf:
+    name: Build (${{ matrix.abi }}, fast)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+          cmdline-tools-version: latest
+
+      - name: Install the build-tools, platform and NDK pinned by build_apk.py
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+
+      - name: Install Rust for Android and cargo-ndk
+        run: |
+          bash tools/ci/rustup_install.sh --profile minimal \
+            --component rust-src --target ${{ matrix.target }}
+          cargo install cargo-ndk --version 3.5.4 --locked
+
+      - name: Make room for the build
+        run: |
+          sudo swapoff -a || true
+          where=/mnt size=20G
+          avail=$(df --output=avail -BG "$where" 2>/dev/null | tail -1 | tr -dc 0-9)
+          if [ "${avail:-0}" -lt 30 ]; then where=$RUNNER_TEMP size=10G; fi
+          sudo fallocate -l "$size" "$where/release.swap"
+          sudo chmod 600 "$where/release.swap"
+          sudo mkswap "$where/release.swap" > /dev/null
+          sudo swapon "$where/release.swap"
+          free -h
+          echo "CARGO_BUILD_JOBS=1" >> "$GITHUB_ENV"
+
+      - name: Build the optimized APK
+        env:
+          ABI: ${{ matrix.abi }}
+          PROFILE: fast
+          MALLOC_ARENA_MAX: "1"
+          MALLOC_TRIM_THRESHOLD_: "65536"
+          MALLOC_MMAP_THRESHOLD_: "65536"
+        run: python packaging/android/build_apk.py --abi "$ABI" --profile "$PROFILE"
+
+      - name: Verify complete APK, native library, and wallpaper hashes
+        run: |
+          set -euo pipefail
+          apk=target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          unzip -t "$apk"
+          unzip -Z1 "$apk" | grep -Fx "lib/${{ matrix.abi }}/libsunrise_android.so"
+          python3 - "$apk" <<'PY'
+          import hashlib, sys, zipfile
+          expected = {
+              "assets/wallpapers/yellow-background.mp4": "462af2b60f8b787a1337160bb13329b802e35c1549e998b02d5bb0312f5dbedb",
+              "assets/wallpapers/purple-background.mp4": "945c40d787e86c49ae2587dbae31a7adb4d8c19e25368d22628614e2467b850a",
+          }
+          with zipfile.ZipFile(sys.argv[1]) as zf:
+              for entry, want in expected.items():
+                  h = hashlib.sha256()
+                  with zf.open(entry) as f:
+                      for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                          h.update(chunk)
+                  got = h.hexdigest()
+                  if got != want:
+                      raise SystemExit(f"Wallpaper SHA-256 mismatch for {entry}: {got} != {want}")
+                  print(f"OK {entry}: {got}")
+          PY
+          sha256sum "$apk" | tee "$apk.sha256"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenox-perf-apk-${{ matrix.abi }}
+          path: |
+            target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk
+            target/android/zenlauncher-0.9.2-${{ matrix.abi }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  publish-prerelease:
+    name: Publish Fast Performance Test pre-release
+    needs: build-perf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zenox-perf-apk-*
+          merge-multiple: true
+          path: dist
+
+      - name: Prepare combined checksums and publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          short_sha="${SHA:0:8}"
+          tag="v0.9.2-fast-${short_sha}-arm"
+          (cd dist && sha256sum zenlauncher-0.9.2-armeabi-v7a.apk zenlauncher-0.9.2-arm64-v8a.apk > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+          cat > release-notes.md <<EOF
+          Debug-signed **Fast / Performance Test** pre-release APKs (not a stable production release).
+
+          - **Source commit:** \`${SHA}\`
+          - **Branch:** \`perf/android-a10-fast\`
+          - **Cargo profile:** \`fast\` (\`release\` + ThinLTO + \`codegen-units = 1\` + stripped debuginfo)
+          - **Compared baseline control:** \`dd29678c41fbcbe99961c082372b5dafaf9f91b0\` ([Dev pre-release](https://github.com/sorufabegum374-blip/zenlauncher/releases/tag/v0.9.2-dev-dd29678c-arm) / [Fast control run 50236590811](https://github.com/sorufabegum374-blip/zenlauncher/actions/runs/50236590811))
+
+          ### Changes in this build (zero visual downgrade)
+          1. **ARMv7 arena page ceiling (16 MiB):** caps 32-bit Android \`PAGE_BYTES\` arena pages at 16 MiB (matching 64-bit Android's 32 MiB ceiling) to prevent oversized old+new buffer copies on 2 GB devices like Samsung Galaxy A10.
+          2. **O(1) FreeList & mobile compaction threshold:** tracks free vertex totals in O(1), short-circuits oversized \`take()\`, and scales \`Arena::sparsest()\` compaction floor with mobile page ceiling (8 MiB on ARMv7, 16 MiB on ARM64 instead of desktop's 128 MiB).
+          3. **Faster per-quad chunk meshing bucket lookup:** replaces \`BUCKETS.iter().position()\` with direct \`SIDE_BUCKET\` table lookup and unrolled plane/area checks.
+          4. **Explicit Vulkan selection:** preserves \`GraphicsApi::Vulkan\` when Vulkan is explicitly selected in the launcher instead of silently mapping to \`Auto\`.
+          5. **Restart handoff poll & measurement:** tightens \`LauncherActivity\` PID poll sleep from 50 ms to 15 ms (same 5 s cap) and logs exact \`waitMs\` to logcat (\`starling\`).
+
+          ### Verification status
+          - Actions build (ARMv7 + ARM64): passed
+          - \`apksigner verify\`, \`unzip -t\`, \`libsunrise_android.so\`, wallpaper MP4 SHA-256: passed
+          - On-device install test (Samsung Galaxy A10): pending
+          - On-device FPS / load-time benchmark: pending
+          EOF
+          gh release create "$tag" \
+            dist/zenlauncher-0.9.2-armeabi-v7a.apk \
+            dist/zenlauncher-0.9.2-arm64-v8a.apk \
+            dist/SHA256SUMS.txt \
+            --target "$SHA" \
+            --prerelease \
+            --title "Zenox 0.9.2 Fast (${short_sha}) — Performance Test (ARMv7 + ARM64)" \
+            --notes-file release-notes.md

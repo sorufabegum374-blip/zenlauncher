@@ -209,30 +209,38 @@ pub enum Part {
     Cutout,
 }
 
+/// Direct lookup for `[axis][positive as usize]` into [`BUCKETS`].
+/// Matches `BUCKETS`: `[+X, +Z, Other, +Y, -Z, -X, -Y]`.
+const SIDE_BUCKET: [[usize; 2]; 3] = [
+    [5, 0], // axis 0: -X => 5, +X => 0
+    [6, 3], // axis 1: -Y => 6, +Y => 3
+    [4, 1], // axis 2: -Z => 4, +Z => 1
+];
+
 /// The bucket of a quad: the axis plane it lies in and the side its
 /// triangles (corners 0, 1, 2 and 0, 2, 3, as the renderer draws them) face.
+#[inline]
 fn bucket(quad: &[TerrainVertex; 4]) -> usize {
-    let p = quad.map(|v| v.pos);
+    let p0 = quad[0].pos;
+    let p1 = quad[1].pos;
+    let p2 = quad[2].pos;
+    let p3 = quad[3].pos;
     for axis in 0..3 {
-        if p.iter().any(|v| v[axis] != p[0][axis]) {
+        let c = p0[axis];
+        if p1[axis] != c || p2[axis] != c || p3[axis] != c {
             continue;
         }
         // The normal's component along `axis`, twice each triangle's area.
         let (u, w) = ((axis + 1) % 3, (axis + 2) % 3);
-        let area = |a: usize, b: usize, c: usize| {
-            (p[b][u] - p[a][u]) * (p[c][w] - p[a][w]) - (p[b][w] - p[a][w]) * (p[c][u] - p[a][u])
-        };
-        let (first, second) = (area(0, 1, 2), area(0, 2, 3));
+        let first = (p1[u] - p0[u]) * (p2[w] - p0[w]) - (p1[w] - p0[w]) * (p2[u] - p0[u]);
+        let second = (p2[u] - p0[u]) * (p3[w] - p0[w]) - (p2[w] - p0[w]) * (p3[u] - p0[u]);
         let positive = first >= 0.0 && second >= 0.0;
         let negative = first <= 0.0 && second <= 0.0;
         if positive == negative {
             // Opposite windings, or no area at all.
             return OTHER;
         }
-        return BUCKETS
-            .iter()
-            .position(|b| matches!(*b, Bucket::Side(a, s) if a == axis && s == positive))
-            .expect("every side has a bucket");
+        return SIDE_BUCKET[axis][usize::from(positive)];
     }
     OTHER
 }
@@ -826,5 +834,18 @@ mod tests {
             .map(|q| q[0].layer)
             .collect();
         assert_eq!(layers, [10, 20, 30]);
+    }
+
+    #[test]
+    fn side_bucket_lookup_matches_buckets_table() {
+        for axis in 0..3 {
+            for positive in [false, true] {
+                let expected = BUCKETS
+                    .iter()
+                    .position(|b| matches!(*b, Bucket::Side(a, s) if a == axis && s == positive))
+                    .expect("every side has a bucket");
+                assert_eq!(SIDE_BUCKET[axis][usize::from(positive)], expected);
+            }
+        }
     }
 }

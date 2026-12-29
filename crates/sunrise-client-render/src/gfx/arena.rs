@@ -88,34 +88,52 @@ impl QuadSlots {
 
 /// Free vertex ranges: start -> length, never adjacent.
 #[derive(Debug, PartialEq)]
-struct FreeList(BTreeMap<u64, u64>);
+struct FreeList {
+    ranges: BTreeMap<u64, u64>,
+    total: u64,
+}
 
 impl FreeList {
     fn new(capacity: u64) -> Self {
-        Self(BTreeMap::from([(0, capacity)]))
+        Self {
+            ranges: BTreeMap::from([(0, capacity)]),
+            total: capacity,
+        }
+    }
+    #[cfg(test)]
+    fn from_single(start: u64, len: u64) -> Self {
+        Self {
+            ranges: BTreeMap::from([(start, len)]),
+            total: len,
+        }
     }
     /// First fit.
     fn take(&mut self, len: u64) -> Option<u64> {
-        let (&start, &free) = self.0.iter().find(|(_, l)| **l >= len)?;
-        self.0.remove(&start);
-        if free > len {
-            self.0.insert(start + len, free - len);
+        if self.total < len {
+            return None;
         }
+        let (&start, &free) = self.ranges.iter().find(|(_, l)| **l >= len)?;
+        self.ranges.remove(&start);
+        if free > len {
+            self.ranges.insert(start + len, free - len);
+        }
+        self.total -= len;
         Some(start)
     }
     fn give(&mut self, start: u64, len: u64) {
+        self.total += len;
         let (mut start, mut len) = (start, len);
-        if let Some((&prev, &prev_len)) = self.0.range(..start).next_back()
+        if let Some((&prev, &prev_len)) = self.ranges.range(..start).next_back()
             && prev + prev_len == start
         {
-            self.0.remove(&prev);
+            self.ranges.remove(&prev);
             start = prev;
             len += prev_len;
         }
-        if let Some(next_len) = self.0.remove(&(start + len)) {
+        if let Some(next_len) = self.ranges.remove(&(start + len)) {
             len += next_len;
         }
-        self.0.insert(start, len);
+        self.ranges.insert(start, len);
     }
     /// `give` for many ranges: one merge of the sorted ranges into the list,
     /// where giving them one by one costs a few tree lookups each.
@@ -127,9 +145,10 @@ impl FreeList {
             return;
         }
         ranges.sort_unstable();
-        let mut free = std::mem::take(&mut self.0).into_iter().peekable();
+        let mut free = std::mem::take(&mut self.ranges).into_iter().peekable();
         let mut given = ranges.into_iter().peekable();
         let mut merged: Vec<(u64, u64)> = Vec::new();
+        let mut total = 0u64;
         loop {
             let next = match (free.peek(), given.peek()) {
                 (Some(a), Some(b)) if a.0 <= b.0 => free.next(),
@@ -138,13 +157,15 @@ impl FreeList {
                 (None, None) => break,
             };
             let (start, len) = next.expect("peeked");
+            total += len;
             match merged.last_mut() {
                 Some(last) if last.0 + last.1 == start => last.1 += len,
                 _ => merged.push((start, len)),
             }
         }
         // Sorted: the tree is built in one pass.
-        self.0 = merged.into_iter().collect();
+        self.ranges = merged.into_iter().collect();
+        self.total = total;
     }
 }
 
@@ -175,7 +196,7 @@ impl Page {
 
     /// Its vertices up to the end of its last range in use (`Arena::binding`).
     fn bound(&self) -> u64 {
-        let end = match self.free.0.last_key_value() {
+        let end = match self.free.ranges.last_key_value() {
             Some((&start, &len)) if start + len == self.capacity => start,
             _ => self.capacity,
         };
@@ -183,9 +204,9 @@ impl Page {
         end.max(GRAIN)
     }
 
-    /// Vertices in the page's free ranges.
+    /// Vertices in the page's free ranges (O(1)).
     fn free_vertices(&self) -> u64 {
-        self.free.0.values().sum()
+        self.free.total
     }
 }
 
@@ -766,7 +787,8 @@ impl Arena {
     /// ranges can take. `None` when the arena is dense enough or already
     /// emptying a page.
     pub(crate) fn sparsest(&self) -> Option<u32> {
-        self.sparsest_from(COMPACT_MIN_FREE)
+        let min_free = COMPACT_MIN_FREE.min((self.ceiling() * self.stride / 2).max(4 << 20));
+        self.sparsest_from(min_free)
     }
     /// `sparsest` for an arena with at least `min_free` bytes in free ranges.
     fn sparsest_from(&self, min_free: u64) -> Option<u32> {
@@ -1005,10 +1027,11 @@ impl Arena {
     pub fn trim(&mut self) -> Vec<wgpu::Buffer> {
         let mut emptied = Vec::new();
         for page in &mut self.pages {
-            if page
-                .as_ref()
-                .is_some_and(|p| p.free.0.len() == 1 && p.free.0.get(&0) == Some(&p.capacity))
-                && let Some(p) = page.take()
+            if page.as_ref().is_some_and(|p| {
+                p.free.total == p.capacity
+                    && p.free.ranges.len() == 1
+                    && p.free.ranges.get(&0) == Some(&p.capacity)
+            }) && let Some(p) = page.take()
             {
                 self.page_bytes -= p.bytes();
                 emptied.push(p);
@@ -1322,7 +1345,7 @@ mod tests {
             .collect();
         arena.release_all(released);
         let free = |page: u32| -> Vec<(u64, u64)> {
-            let free = &arena.pages[page as usize].as_ref().unwrap().free.0;
+            let free = &arena.pages[page as usize].as_ref().unwrap().free.ranges;
             free.iter().map(|(&start, &len)| (start, len)).collect()
         };
         assert_eq!(free(first), vec![(0, 4 * GRAIN)]);
@@ -2020,7 +2043,7 @@ mod tests {
         // `oversized` looks at the counts only: a small buffer stands in.
         let buffer = try_create(&device, "Stand-in page", 4, wgpu::BufferUsages::VERTEX).unwrap();
         let mut shrinks = |capacity: u64, used: u64, host: bool| {
-            let free = FreeList(BTreeMap::from([(used, capacity - used)]));
+            let free = FreeList::from_single(used, capacity - used);
             let buffer = buffer.clone();
             arena.pages = vec![Some(Page {
                 sources: None,
@@ -2136,6 +2159,26 @@ mod tests {
         let _b = free.take(GRAIN).unwrap();
         free.give(a, GRAIN);
         assert_eq!(free.take(GRAIN), Some(a));
+    }
+
+    #[test]
+    fn free_list_tracks_total_in_o1_and_short_circuits_take() {
+        let mut free = FreeList::new(4 * GRAIN);
+        assert_eq!(free.total, 4 * GRAIN);
+        let a = free.take(2 * GRAIN).unwrap();
+        assert_eq!(a, 0);
+        assert_eq!(free.total, 2 * GRAIN);
+        assert_eq!(free.take(3 * GRAIN), None);
+        assert_eq!(free.total, 2 * GRAIN);
+        let b = free.take(2 * GRAIN).unwrap();
+        assert_eq!(b, 2 * GRAIN);
+        assert_eq!(free.total, 0);
+        assert_eq!(free.take(1), None);
+        free.give(a, 2 * GRAIN);
+        assert_eq!(free.total, 2 * GRAIN);
+        free.give(b, 2 * GRAIN);
+        assert_eq!(free.total, 4 * GRAIN);
+        assert_eq!(free.ranges.len(), 1);
     }
 
     fn read(device: &wgpu::Device, queue: &wgpu::Queue, buffer: &wgpu::Buffer, offset: u64) -> u32 {

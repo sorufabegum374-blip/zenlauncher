@@ -1,0 +1,38 @@
+name: Upload verified Zenox Fast release assets
+on:
+  push:
+    branches: [arena/ff7bce9f-zenlauncher]
+    paths: [.github/workflows/upload-zenox-fast-release.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52483831307
+          pattern: zenox-perf-apk-*
+          merge-multiple: true
+          path: dist
+      - name: Verify artifact hashes and upload complete APKs to the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          tag=v0.9.2-fast-fd4f469f-arm
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish \
+            --jq '.isDraft and .isPrerelease and .targetCommitish == "fd4f469f0e976512f252974eb3640626dcfcda98"' | grep -Fx true
+          for abi in armeabi-v7a arm64-v8a; do
+            apk="zenlauncher-0.9.2-$abi.apk"
+            sed 's|target/android/||' "$apk.sha256" | sha256sum -c
+            unzip -tq "$apk"
+          done
+          sha256sum zenlauncher-0.9.2-{armeabi-v7a,arm64-v8a}.apk > SHA256SUMS.txt
+          if ! output=$(gh release upload "$tag" --repo "$GITHUB_REPOSITORY" zenlauncher-0.9.2-{armeabi-v7a,arm64-v8a}.apk SHA256SUMS.txt 2>&1); then
+            printf '::error::%s\n' "$output"
+            exit 1
+          fi
